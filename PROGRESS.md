@@ -31,7 +31,13 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
 - `ios.privacyManifests` añadido a `app/app.json`. `npx expo config` OK (9 entradas del manifiesto), `npx expo export --platform ios` OK, `npx tsc --noEmit` 0 errores, `node tests/run.js` 221/221.
 - Falta (usuario): App Store Connect, `appleId`/`ascAppId`, Netlify, build EAS y prueba en iPhone.
 
-## Última verificación (2026-11-26, WSL, Fase 28 / R-190)
+## Última verificación (2026-11-26, WSL, R-191)
+
+- tsc **0** · tests **230/230** · export app y web OK · capturas app 01–27
+  **errors none** (revisadas) · vídeo 327 fotogramas · web 393/834/1440
+  **errors none** · **Jobs: SÍ** (foco 9, primera impresión 9).
+
+## Verificación anterior (2026-11-26, WSL, Fase 28 / R-190)
 
 - tsc **0** · tests **229/229** · export app y web (planner) OK · capturas app
   01–27 **errors none** (revisadas en hojas de contacto) · vídeo 352 fotogramas
@@ -129,6 +135,17 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
   aviso del descanso con el móvil bloqueado (necesita build de desarrollo).
 
 ## Log
+- 2026-11-26 (5) — **R-191: sugerencias Jobs + hacia el 10.** Historial:
+  tarjeta de la web y "Eliminar" en píldora. Inicio de la app con historial:
+  el entreno de hoy se crea solo al abrir (`folded`), "Hoy toca" + por qué +
+  Cansadísimo en la tarjeta, "Empezar entreno" fijo abajo (`stickyStart`);
+  "Cambiar" despliega las preguntas de la web. Sin cabecera ni créditos en la
+  app. Primer arranque: "Establecer marcas" junto al consejo. `BODY_WEIGHT_HINTS`
+  + scissor/hindu squat/air squat/pistol/squat jump/deadhang/skipping/scapular
+  (antes daban kg; afectaba también a la web) + test. Jobs: **SÍ** — 1 Foco 9 ·
+  2 Simplicidad 9 · 3 Funciona 9 · 4 Un producto 9 · 5 Acabado 8 · 6 Humano 8 ·
+  7 Auténtico 9 · 8 Primera impresión 9 · 9 Sin más 9. Falta para 10: Perfil
+  denso, nivel en la línea de Hoy toca, prueba en iPhone real.
 - 2026-11-26 (4) — **Fase 28 / R-190: la app copia la web.** Inicio =
   `AppPlanner` (la pantalla de la web) con lo que toca hoy marcado (nextSplit)
   y una frase que lo explica, Cansadísimo, y debajo calendario + Historial ·

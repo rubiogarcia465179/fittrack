@@ -8,6 +8,7 @@
   "app_footer": "Exercises: wger.de (CC BY-SA) · Videos: YouTube · Your history stays on this iPhone.",
   "app_name": "FitTrack",
   "app_today_hint": "Recommended today from your history: {{what}}. Tap another to change it.",
+  "app_today_why": "What you haven't trained for the longest, based on your history.",
   "app_weight_tip_history": "Weights based on what you lifted last time (and your records). If you have more than 2 reps left, go up; if your form breaks, go down.",
   "app_weight_tip_new": "No history yet: start light, leaving 1–2 reps in reserve. Next time, the weights come from what you lifted.",
   "back": "Back",

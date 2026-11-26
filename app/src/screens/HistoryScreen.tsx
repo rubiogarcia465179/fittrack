@@ -64,7 +64,7 @@ export default function HistoryScreen({
   onClearFocus?: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { p, SHADOW } = useTheme();
+  const { p } = useTheme();
   const scale = useScale();
   // Sesión pendiente de borrado (diálogo propio: Alert no funciona en web).
   const [toDelete, setToDelete] = useState<Session | null>(null);
@@ -154,7 +154,7 @@ export default function HistoryScreen({
       ) : null}
 
       {list.length === 0 ? (
-        <View style={[styles.emptyCard, { backgroundColor: p.card, borderColor: p.cardBorder, ...SHADOW.card }]}>
+        <View style={[styles.emptyCard, { backgroundColor: p.card, borderColor: p.border }]}>
           <View style={[styles.emptyMark, { backgroundColor: p.section }]}>
             <EmptyMarkGlyph size={30} />
           </View>
@@ -171,7 +171,7 @@ export default function HistoryScreen({
         </View>
       ) : (
         list.map((s) => (
-          <View key={s.id} style={[styles.card, { backgroundColor: p.card, borderColor: p.cardBorder, ...SHADOW.card }]}>
+          <View key={s.id} style={[styles.card, { backgroundColor: p.card, borderColor: p.border }]}>
             <View style={styles.cardHeader}>
               <View style={styles.dateWrap}>
                 <Text style={[styles.cardDate, { color: p.text }]}>{fmtDate(s.date, i18n.language)}</Text>
@@ -182,13 +182,13 @@ export default function HistoryScreen({
                 ) : null}
               </View>
               <Pressable
-                style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.6 : 1, transition: 'opacity 90ms ease' }]}
+                style={({ pressed }) => [styles.deleteBtn, { borderColor: p.border, opacity: pressed ? 0.6 : 1, transition: 'opacity 90ms ease' }]}
                 accessibilityRole="button"
                 accessibilityLabel={`${t('hist_delete')}, ${fmtDate(s.date, i18n.language)}`}
                 onPress={() => confirmDelete(s)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text style={[styles.delete, { color: p.secondary }]}>{t('delete')}</Text>
+                <Text style={[styles.delete, { color: p.text }]}>{t('delete')}</Text>
               </Pressable>
             </View>
             <View style={styles.cardMeta}>
@@ -423,8 +423,9 @@ const styles = StyleSheet.create({
     color: '#000000',
     letterSpacing: 0.2,
   },
+  // Misma tarjeta que la web (Jobs, R-191): borde de 1 px, radio 20, sin sombra.
   card: {
-    borderRadius: RADII.tile,
+    borderRadius: 20,
     borderWidth: 1,
     padding: 16,
     marginBottom: 12,
@@ -449,9 +450,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#000000',
   },
+  // "Eliminar" como píldora con borde (≥ 44 pt), igual que los botones secundarios de la web.
   deleteBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginLeft: 10,
   },
   cardDate: {
@@ -459,8 +465,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   delete: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
   },
   cardMeta: {
     flexDirection: 'row',

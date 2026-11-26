@@ -8,6 +8,7 @@
   "app_footer": "Ejercicios: wger.de (CC BY-SA) · Vídeos: YouTube · Tu historial se queda en este iPhone.",
   "app_name": "FitTrack",
   "app_today_hint": "Hoy te recomendamos, según tu historial: {{what}}. Toca otro para cambiarlo.",
+  "app_today_why": "Lo que hace más tiempo que no entrenas, según tu historial.",
   "app_weight_tip_history": "Pesos según lo que levantaste la última vez (y tus marcas). Si te sobran más de 2 repeticiones, sube; si pierdes la técnica, baja.",
   "app_weight_tip_new": "Aún no hay historial: empieza ligero, dejando 1–2 repeticiones en reserva. La próxima vez, los pesos saldrán de lo que levantes.",
   "back": "Volver",

@@ -372,6 +372,7 @@ function Root({
                 active={active ? { ws: active.ws, kind: active.kind } : null}
                 onActive={onActive}
                 onFinished={onFinished}
+                onStartBenchmark={startBenchmark}
                 below={
                   <HomeBelow
                     exercises={exercises}

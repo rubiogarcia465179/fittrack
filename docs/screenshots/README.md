@@ -6,12 +6,12 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 
 | # | Pantalla | Qué muestra |
 |---|----------|-------------|
-| 01 | Inicio | La pantalla de la web: lo que toca hoy según el historial (marcado) + frase; objetivo; "Crear entreno" fijo |
-| 02 | Inicio · preguntas | Duración, material, Cansadísimo y el calendario debajo |
+| 01 | Inicio | Con historial: "Hoy toca" ya creado (bloque que hace más tiempo que no entrenas, por qué, Cansadísimo, ejercicios con pesos); sin cabecera ni créditos |
+| 02 | Inicio · empezar | Consejo de pesos, Otro entreno, "Empezar entreno" (única acción principal) y calendario |
 | 03 | Inicio · calendario | Días entrenados; filas Historial (importar), Ejercicios, Establecer marcas; créditos |
-| 04 | Entreno creado | Lista con pesos del historial (progresión o estimación desde tus marcas) |
-| 05 | Entreno · consejo | "Pesos según lo que levantaste la última vez"; Otro entreno / Empezar entreno; calendario |
-| 06 | Otro bloque + Cansadísimo | Piernas y core, rampa ligera |
+| 04 | Cansadísimo | Un toque rehace el entreno con rampa ligera |
+| 05 | Cambiar | Las preguntas de la web (qué entrenas, objetivo, duración, material, Cansadísimo) |
+| 06 | Otro bloque | Entreno creado tras elegir otra opción |
 | 07 | Sesión (web) | Una serie: dibujo, ¿Cómo se hace? · Cambiar, reps y kg, línea de carga, "Serie hecha" |
 | 08 | ¿Cómo se hace? | La misma hoja que en la web |
 | 09 | Cambiar | Hoja "Cambiar ejercicio" de la web |
@@ -20,7 +20,7 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 | 12 | Bien hecho | Resumen de la web + "Guardado en tu historial" |
 | 13 | Tras terminar | Inicio con hoy marcado en el calendario |
 | 14 | Sesión reanudada | Al reabrir la app, la sesión sigue donde estaba |
-| 15 | Historial | "Importar de la web" arriba; cada entreno con "Eliminar" |
+| 15 | Historial | "Importar de la web" arriba; tarjetas como la web (borde, radio 20, sin sombra); "Eliminar" en píldora |
 | 16 | Importar | Pegar la conversación de WhatsApp (o el JSON) |
 | 17 | Importado | "1 entreno importado"; nada se borra, repetidos se saltan |
 | 18 | Eliminar | Confirmación Cancelar / Eliminar |
@@ -28,7 +28,7 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 | 20 | Test de marcas | Misma pantalla de sesión; calentamiento + serie de test con peso |
 | 21 | Test · descanso | Descanso de 2 min |
 | 22 | Primer arranque | Sin historial: la pantalla de la web sin calendario |
-| 23 | Primer entreno | "Aún no hay historial: empieza ligero…" |
+| 23 | Primer entreno | "Aún no hay historial: empieza ligero…" + "Establecer marcas" |
 | 24 | Perfil | Sin cambios |
 | 25 | Ejercicios | Biblioteca desde Inicio |
 | 26 | Tema Día | Inicio en el tema inverso |

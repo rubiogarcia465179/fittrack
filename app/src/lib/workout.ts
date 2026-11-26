@@ -89,7 +89,7 @@ const BODY_WEIGHT_HINTS = [
   'mountain climber', 'jack', 'jumping jack', 'body', 'pull up', 'pull-up',
   'pullup', 'chin up', 'chin-up', 'dip', 'l hold', 'l-hold', 'full sit',
   'superman', 'bridge', 'sissy', 'pike push', 'wall pushup', 'wall push',
-  'wall sit', 'crawling', 'inchworm', 'high knee', 'burpee',
+  'wall sit', 'crawling', 'inchworm', 'high knee', 'burpee', 'scissor', 'hindu squat', 'air squat', 'pistol', 'squat jump', 'deadhang', 'skipping', 'scapular',
 ];
 
 const MACHINE_HINTS = ['machine', 'cable', 'pulley', 'lat pulldown', 'pulldown', 'rope', 'bar attachment'];

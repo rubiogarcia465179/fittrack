@@ -23,30 +23,32 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   };
   const active = { 'fittrack.wsactive.v1': WS };
 
-  // 01–03 Inicio: lo que toca hoy (según el historial, ya marcado), las
-  // preguntas de la web (con Cansadísimo) y, debajo, calendario y filas.
+  // 01–03 Inicio con historial (Jobs, R-191): el entreno de hoy ya hecho
+  // (lo que toca según el historial, con pesos) y una acción: Empezar entreno.
   await load({ ...base, 'fittrack.data.v1': profile });
+  await sleep(600);
   await shot('01-home');
   await scrollBy(700);
-  await shot('02-home-questions');
+  await shot('02-home-start');
   await scrollBy(1400);
   await shot('03-home-calendar');
 
-  // 04–05 Crear entreno → lista con pesos del historial; elegir otro bloque
+  // 04 Cansadísimo a un toque (rehace el entreno con rampa ligera)
   await scrollBy(-4000);
-  await tap('Crear entreno');
-  await sleep(700);
-  await shot('04-home-plan');
-  await scrollBy(700);
-  await shot('05-home-plan-tip');
-  await scrollBy(-3000);
+  await tap('Cansadísimo');
+  await sleep(500);
+  await shot('04-home-tired');
+  await tap('Cansadísimo');
+  await sleep(300);
+
+  // 05–06 Cambiar → las preguntas de la web → otro bloque
   await tap('Cambiar');
   await sleep(400);
+  await shot('05-home-questions');
   await tap('Piernas', { prefix: true });
-  await tap('Cansadísimo');
   await tap('Crear entreno');
   await sleep(700);
-  await shot('06-home-plan-legs-tired');
+  await shot('06-home-plan-legs');
 
   // 07–12 La sesión de la web: serie, cómo se hace, cambiar, descanso, terminar, resumen
   await tap('Empezar entreno');

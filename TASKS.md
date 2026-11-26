@@ -442,7 +442,8 @@ Sin contar dibujos (R-151) ni la prueba en iPhone (decisión del usuario). Nota:
 - [x] Test de marcas con la misma pantalla (nunca 0 kg).
 - [x] Historial: importar de la web sin borrar (sin duplicados) y eliminar un entreno.
 - [x] Tests 229/229, tsc 0, export app y web, capturas 01–27 + vídeo, capturas web 3 anchos (0 errores). Jobs: SÍ (v2.0).
-- [ ] Sugerencias Jobs (no bloquean): tarjetas del Historial al estilo de la tarjeta web; en el primer arranque, sugerir "Establecer marcas" junto al consejo de pesos; ⛔ plegar las preguntas en un resumen cuando hay historial (decisión del usuario: pidió igual que la web).
+- [x] Sugerencias Jobs aplicadas (R-191): tarjetas del Historial como la web (borde, radio 20, sin sombra; "Eliminar" en píldora de 44 pt); primer arranque con "Establecer marcas" junto al consejo; con historial, Inicio abre con el entreno de hoy YA creado ("Hoy toca", por qué, Cansadísimo, ejercicios con pesos) y "Empezar entreno" fijo abajo; "Cambiar" abre las preguntas de la web. Sin cabecera de marca ni créditos en Inicio de la app (créditos en Perfil). Peso corporal bien clasificado (tijeras, sentadillas hindúes, pistol…: sin kg; también en la web). Tests 230/230. Jobs: SÍ.
+- [ ] Hacia el 10 (Jobs): pasada "refine" de Perfil (6 tarjetas densas); quitar el nivel ("Intermedio") de la línea de Hoy toca si no aporta; ⛔ probar en iPhone real (usuario).
 - [ ] Probar en iPhone real (usuario).
 
 

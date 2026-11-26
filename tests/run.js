@@ -169,6 +169,7 @@ const wlib = await import(path.join(tmp, 'workout_app.mjs'));
 eq(wlib.isBodyweightExercise(byId.get('back_squat')), false, 'back_squat (wger "other") = con carga, no peso corporal');
 eq(wlib.isBodyweightExercise(byId.get('crunches')), true, 'crunches = peso corporal (el nombre manda)');
 eq(wlib.isBodyweightExercise(byId.get('crunches_with_cable')), false, 'crunches_with_cable = con carga (polea)');
+eq(['scissors', 'hindu_squats', 'flutter_kicks', 'pistol_squat'].map((id) => wlib.isBodyweightExercise(byId.get(id))), [true, true, true, true], 'tijeras, sentadillas hindúes, patadas y pistol = peso corporal (sin kg, R-191)');
 eq(wlib.movementKey(byId.get('leg_curls_laying')) === wlib.movementKey(byId.get('leg_curls_sitting')), true, 'movementKey: "Leg Curls (laying)" ≈ "Leg Curls (sitting)"');
 // R-119: catálogo sin duplicados y fusión trazable.
 {
