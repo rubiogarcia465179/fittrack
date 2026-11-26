@@ -6,12 +6,12 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 
 | # | Pantalla | Qué muestra |
 |---|----------|-------------|
-| 01 | Inicio | Con historial: "Hoy toca" ya creado (bloque que hace más tiempo que no entrenas, por qué, Cansadísimo, ejercicios con pesos); sin cabecera ni créditos |
-| 02 | Inicio · empezar | Consejo de pesos, Otro entreno, "Empezar entreno" (única acción principal) y calendario |
-| 03 | Inicio · calendario | Días entrenados; filas Historial (importar), Ejercicios, Establecer marcas; créditos |
-| 04 | Cansadísimo | Un toque rehace el entreno con rampa ligera |
-| 05 | Cambiar | Las preguntas de la web (qué entrenas, objetivo, duración, material, Cansadísimo) |
-| 06 | Otro bloque | Entreno creado tras elegir otra opción |
+| 01 | Inicio | La pantalla de la web (cabecera e idiomas, preguntas, "Crear entreno" fijo); lo que toca hoy ya marcado según el historial |
+| 02 | Inicio · preguntas | Duración, material, Cansadísimo y, debajo, el calendario (lo único añadido) |
+| 03 | Inicio · calendario | Días entrenados; filas Historial (importar/eliminar), Ejercicios, Establecer marcas; créditos como en la web |
+| 04 | Entreno creado | Igual que la web; pesos del historial |
+| 05 | Entreno · empezar | Consejo de pesos, Otro entreno, "Empezar entreno" y calendario |
+| 06 | Otro bloque + Cansadísimo | Piernas y core, rampa ligera |
 | 07 | Sesión (web) | Una serie: dibujo, ¿Cómo se hace? · Cambiar, reps y kg, línea de carga, "Serie hecha" |
 | 08 | ¿Cómo se hace? | La misma hoja que en la web |
 | 09 | Cambiar | Hoja "Cambiar ejercicio" de la web |
@@ -28,7 +28,7 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 | 20 | Test de marcas | Misma pantalla de sesión; calentamiento + serie de test con peso |
 | 21 | Test · descanso | Descanso de 2 min |
 | 22 | Primer arranque | Sin historial: la pantalla de la web sin calendario |
-| 23 | Primer entreno | "Aún no hay historial: empieza ligero…" + "Establecer marcas" |
+| 23 | Primer entreno | "Aún no hay historial: empieza ligero…" |
 | 24 | Perfil | Sin cambios |
 | 25 | Ejercicios | Biblioteca desde Inicio |
 | 26 | Tema Día | Inicio en el tema inverso |

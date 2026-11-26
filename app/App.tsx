@@ -372,7 +372,7 @@ function Root({
                 active={active ? { ws: active.ws, kind: active.kind } : null}
                 onActive={onActive}
                 onFinished={onFinished}
-                onStartBenchmark={startBenchmark}
+                onPickLang={pickLang}
                 below={
                   <HomeBelow
                     exercises={exercises}

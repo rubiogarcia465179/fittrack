@@ -27,7 +27,9 @@ module.exports = async ({ load, shot, tap, tapLabel, scrollBy, sleep, evaluate, 
     // 1 Inicio (1.1): el entreno de hoy ya listo, con pesos del historial
     await load(seed);
     if (!w) w = await evaluate('innerWidth');
-    await sleep(900);
+    await sleep(700);
+    await tap(t.web_create);
+    await sleep(800);
     await n(1);
     // 2 La sesión: una serie cada vez, con su dibujo y cómo cargar la barra
     await tap(t.web_start);

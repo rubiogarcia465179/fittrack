@@ -63,8 +63,8 @@ export interface PlannerHost {
   onFinished: (ws: WsState, kind: 'training' | 'benchmark') => Promise<number>;
   /** Debajo de la pantalla de la web: calendario y filas de la app. */
   below?: React.ReactNode;
-  /** Test de marcas (primer arranque: la forma de tener pesos). */
-  onStartBenchmark?: () => void;
+  /** Idioma (arriba a la derecha, como en la web): la app lo recuerda. */
+  onPickLang?: (l: Lang) => void;
 }
 const PREFS_KEY = 'fittrack.planner.v1';
 /** "Hoy toca" (grupos de nextSplit) → la opción de la web. */
@@ -144,10 +144,6 @@ function Planner({ host }: { host?: PlannerHost }) {
   }
 
   const [focus, setFocus] = useState<Focus>(host?.initialFocus ?? 'push');
-  // App con historial (Jobs, R-191): las preguntas se pliegan en "Hoy toca";
-  // "Cambiar" las despliega (las mismas de la web).
-  const [editing, setEditing] = useState(false);
-  const folded = !!host && host.sessions.length > 0 && !editing;
   // App: el historial llega después de montar; "hoy toca" se aplica mientras no haya entreno creado.
   useEffect(() => {
     if (host?.initialFocus && !plan) setFocus(host.initialFocus);
@@ -235,19 +231,13 @@ function Planner({ host }: { host?: PlannerHost }) {
   // Tras crear la primera sesión, en pantalla ancha cada respuesta la
   // actualiza al momento (se ve al lado). En móvil la sesión queda debajo:
   // se quita y el botón la vuelve a crear (y baja hasta ella).
-  // App con historial (Jobs, R-191): al abrir, el entreno de hoy YA está hecho
-  // (con sus pesos). Una sola acción: "Empezar entreno".
-  useEffect(() => {
-    if (folded && prefsReady && !plan && !running) setPlan(build([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folded, prefsReady, plan, running, host?.sessions.length]);
   const firstRun = useRef(true);
   useEffect(() => {
     if (firstRun.current) {
       firstRun.current = false;
       return;
     }
-    setPlan((prev) => (prev && (wide || folded) ? build([]) : null));
+    setPlan((prev) => (prev && wide ? build([]) : null));
     if (host && prefsLoaded.current) void AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ goals, duration, mode, tired }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus, goals, tired, duration, mode, bench]);
@@ -400,9 +390,6 @@ function Planner({ host }: { host?: PlannerHost }) {
   };
 
   const stickyCreate = !wide && !plan && !running;
-  // App (Jobs, R-191): con el entreno listo, "Empezar entreno" vive fijo abajo,
-  // siempre a la vista desde el primer segundo.
-  const stickyStart = !!host && !wide && !!plan && !running;
   const goHome = () => {
     if (running) {
       setExitSignal((n) => n + 1);
@@ -422,37 +409,10 @@ function Planner({ host }: { host?: PlannerHost }) {
       <Text style={[styles.h1, { color: p.text }, wide && styles.h1Wide]} accessibilityRole="header">
         {t('qs_title')}
       </Text>
-      {folded ? (
-        <>
-          {/* Hoy toca: una propuesta, por qué, y Cambiar. Cansadísimo sigue a un toque. */}
-          <View style={[styles.today, { borderColor: p.border, backgroundColor: p.card }]}>
-            <View style={styles.resultHead}>
-              <Text style={[styles.qLabel, { color: p.secondary, flex: 1, marginBottom: 0, marginTop: 4 }]}>{t('home_today')}</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${t('home_change_split')}: ${focusLabel(focus)}`}
-                onPress={() => setEditing(true)}
-                style={({ pressed }) => [styles.change, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
-              >
-                <Text style={[styles.changeText, { color: p.text }]}>{t('home_change_split')}</Text>
-              </Pressable>
-            </View>
-            <Text style={[styles.todayTitle, { color: p.text }]} accessibilityRole="header">{focusLabel(focus)}</Text>
-            <Text style={[styles.resultMeta, { color: p.secondary, marginBottom: 0 }]}>
-              {[goals.map((g) => t(`goal_${g}`)).join(' + '), durLabel(duration), t(`web_eq_${mode}`)].join(' · ')}
-            </Text>
-            {focus === host?.initialFocus ? <Text style={[styles.qHint, { color: p.secondary, marginTop: 8, marginBottom: 0 }]}>{t('app_today_why')}</Text> : null}
-          </View>
-          <Question label={t('web_q_today')} hint={tired ? t('web_tired_hint') : undefined} multi>
-            <Chip label={t('web_today_tired')} on={tired} onPress={() => setTired((v) => !v)} multi />
-          </Question>
-        </>
-      ) : (
-      <>
       <Text style={[styles.tagline, { color: p.secondary }]}>{t('web_tagline')}</Text>
 
-      {/* App: lo que toca hoy según tu historial (ya marcado); se cambia tocando otro. */}
-      <Question label={t('web_q_focus')} hint={host?.initialFocus && host.sessions.length ? t('app_today_hint', { what: focusLabel(host.initialFocus) }) : undefined}>
+      {/* App: lo que toca hoy según tu historial viene ya marcado (sin más texto: igual que la web). */}
+      <Question label={t('web_q_focus')}>
         {FOCI.map((f) => (
           <Chip key={f} label={focusLabel(f)} on={focus === f} onPress={() => setFocus(f)} />
         ))}
@@ -486,8 +446,6 @@ function Planner({ host }: { host?: PlannerHost }) {
       <Question label={t('web_q_today')} hint={tired ? t('web_tired_hint') : undefined} multi>
         <Chip label={t('web_today_tired')} on={tired} onPress={() => setTired((v) => !v)} multi />
       </Question>
-      </>
-      )}
 
       {/* Móvil: el botón vive fijo abajo (siempre a la vista); aquí solo en ancho. */}
       {(wide && plan) || !wide ? null : (
@@ -541,53 +499,33 @@ function Planner({ host }: { host?: PlannerHost }) {
     >
       {/* Móvil: las preguntas se pliegan y "Cambiar" vive junto al título.
           Ancho: lo elegido ya se ve a la izquierda; aquí solo series y descanso. */}
-      <View style={[styles.resultHead, folded && { alignItems: 'center' }]}>
-        <View style={{ flex: 1 }}>
-          {folded ? (
-            <Text style={[styles.qLabel, { color: p.secondary, marginBottom: 0 }]}>{t('home_today')}</Text>
-          ) : (
-            <Text style={[styles.resultTitle, { color: p.text }]} accessibilityRole="header">{focusLabel(focus)}</Text>
-          )}
-        </View>
+      <View style={styles.resultHead}>
+        <Text style={[styles.resultTitle, { color: p.text, flex: 1 }]} accessibilityRole="header">
+          {focusLabel(focus)}
+        </Text>
         {!wide ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() => {
-              setPlan(null);
-              if (host) setEditing(true); // "Cambiar" lleva directo a las preguntas
-            }}
+            onPress={() => setPlan(null)}
             style={({ pressed }) => [styles.change, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
           >
             <Text style={[styles.changeText, { color: p.text }]}>{t('home_change_split')}</Text>
           </Pressable>
         ) : null}
       </View>
-      {folded ? (
-        <Text style={[styles.todayTitle, { color: p.text }]} accessibilityRole="header">{focusLabel(focus)}</Text>
-      ) : null}
       <Text style={[styles.resultMeta, { color: p.secondary }]}>
         {(wide
           ? [tired ? t('web_today_tired') : null, level ? t(`level_${level}`) : null, sameScheme]
-          : [goals.map((g) => t(`goal_${g}`)).join(' + '), folded ? null : tired ? t('web_today_tired') : null, folded ? null : level ? t(`level_${level}`) : null, durLabel(plan.estimated_duration_min || duration), t(`web_eq_${mode}`), sameScheme]
+          : [goals.map((g) => t(`goal_${g}`)).join(' + '), tired ? t('web_today_tired') : null, level ? t(`level_${level}`) : null, durLabel(plan.estimated_duration_min || duration), t(`web_eq_${mode}`), sameScheme]
         ).filter(Boolean).join(' · ')}
       </Text>
-      {folded ? (
-        <>
-          {focus === host?.initialFocus ? <Text style={[styles.qHint, { color: p.secondary, marginTop: -4 }]}>{t('app_today_why')}</Text> : null}
-          {/* Cansadísimo a un toque: rehace el entreno al momento (rampa ligera). */}
-          <View style={[styles.chips, { marginBottom: 12 }]}>
-            <Chip label={t('web_today_tired')} on={tired} onPress={() => setTired((v) => !v)} multi />
-          </View>
-        </>
-      ) : null}
       {plan.exercises.map((x, i) => {
         const e = byId.get(x.exercise_id);
         if (!e) return null;
         const cardio = e.muscle_group === 'cardio';
         // Peso recomendado (desde la banca); en mancuernas, por mano.
         const kg = x.recommended_weight_kg > 0 ? (perHand(e) ? t('web_kg_hand', { kg: fmtKg(x.recommended_weight_kg, lang) }) : `${fmtKg(x.recommended_weight_kg, lang)}\u00a0kg`) : null;
-        // App: series y peso en una línea (el descanso lo cuenta la sesión).
-        const line = cardio ? `${cardioMin} min` : [sameScheme ? null : host ? `${x.sets} × ${x.reps}` : `${x.sets} × ${x.reps} · ${t('web_rest', { s: x.rest_sec })}`, kg].filter(Boolean).join(' · ');
+        const line = cardio ? `${cardioMin} min` : [sameScheme ? null : `${x.sets} × ${x.reps} · ${t('web_rest', { s: x.rest_sec })}`, kg].filter(Boolean).join(' · ');
         return (
           <Pressable
             key={x.exercise_id}
@@ -619,26 +557,14 @@ function Planner({ host }: { host?: PlannerHost }) {
       {mode !== 'bodyweight' ? (
         <Text style={[styles.tip, { color: p.secondary, borderTopColor: p.border }]}>{t(host ? (past?.length || host.benchmarks.length ? 'app_weight_tip_history' : 'app_weight_tip_new') : loads ? 'web_weight_tip_bench' : 'web_weight_tip')}</Text>
       ) : null}
-      {/* Primer arranque (Jobs, R-191): sin historial, el test de marcas da los pesos. */}
-      {host?.onStartBenchmark && mode !== 'bodyweight' && !past?.length && !host.benchmarks.length ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={host.onStartBenchmark}
-          style={({ pressed }) => [styles.secondary, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={[styles.secondaryText, { color: p.text }]}>{t('records_test_btn')}</Text>
-        </Pressable>
-      ) : null}
       <Pressable
         accessibilityRole="button"
         onPress={() => create(plan.exercises.map((x) => x.exercise_id))}
-        // App: "Otro entreno" discreto (un enlace); la única acción llena es "Empezar entreno".
-        style={({ pressed }) => [host ? styles.histLink : styles.secondary, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.secondary, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
       >
-        <Text style={[host ? styles.histText : styles.secondaryText, { color: host ? p.secondary : p.text }]}>{t('web_again')}</Text>
+        <Text style={[styles.secondaryText, { color: p.text }]}>{t('web_again')}</Text>
       </Pressable>
       {/* Seguir la sesión de verdad: tiempo, series hechas y descansos (R-152). */}
-      {stickyStart ? null : (
       <Pressable
         accessibilityRole="button"
         onPress={start}
@@ -649,17 +575,16 @@ function Planner({ host }: { host?: PlannerHost }) {
       >
         <Text style={[styles.primaryText, { color: p.onAccent }]}>{t('web_start')}</Text>
       </Pressable>
-      )}
     </View>
   ) : null;
 
   return (
     <View style={[styles.root, { backgroundColor: p.bg }]}>
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, (stickyCreate || stickyStart) && { paddingBottom: 96 }]}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, stickyCreate && { paddingBottom: 96 }]}>
         <View style={[styles.page, { maxWidth: wide ? 1120 : 560 }]}>
           {/* Cabecera: marca a la izquierda, idioma a la derecha */}
           {/* En la sesión, la pantalla entera es para entrenar (R-160): sin cabecera. */}
-          {running || host ? null : (
+          {running ? null : (
           <View style={styles.header}>
             {/* Marca: el icono (círculo de "serie hecha") + el nombre, igual que en el móvil. */}
             {/* R-157: logo y nombre = volver al inicio (en la sesión, pide terminar). */}
@@ -672,7 +597,6 @@ function Planner({ host }: { host?: PlannerHost }) {
               <Image source={BRAND_ICON} style={styles.brandIcon} accessibilityIgnoresInvertColors />
               <Text style={[styles.brand, { color: p.text }]}>FitTrack</Text>
             </Pressable>
-            {host ? null : (
             <View style={styles.langs} accessibilityRole="radiogroup" accessibilityLabel={t('profile_language')}>
               {LANGS.slice()
                 .sort((a, b) => ['es', 'en', 'nl', 'fr'].indexOf(a) - ['es', 'en', 'nl', 'fr'].indexOf(b))
@@ -682,7 +606,7 @@ function Planner({ host }: { host?: PlannerHost }) {
                     accessibilityRole="radio"
                     accessibilityState={{ checked: lang === l }}
                     accessibilityLabel={l.toUpperCase()}
-                    onPress={() => setLanguage(l)}
+                    onPress={() => (host?.onPickLang ? host.onPickLang(l) : setLanguage(l))}
                     style={({ pressed }) => [styles.lang, { opacity: pressed ? 0.6 : 1 }]}
                   >
                     <Text style={[styles.langText, { color: lang === l ? p.text : p.dim, fontWeight: lang === l ? '800' : '600' }]}>
@@ -691,7 +615,6 @@ function Planner({ host }: { host?: PlannerHost }) {
                   </Pressable>
                 ))}
             </View>
-            )}
           </View>
           )}
 
@@ -707,7 +630,6 @@ function Planner({ host }: { host?: PlannerHost }) {
               onNew={() => {
                 setRunning(null);
                 setPlan(null);
-                setEditing(false);
               }}
               exitSignal={exitSignal}
               onAlternatives={runningKind === 'benchmark' ? undefined : alternatives}
@@ -735,7 +657,7 @@ function Planner({ host }: { host?: PlannerHost }) {
 
           {/* Créditos: dibujos de Everkinetic con licencia CC BY-SA 3.0, modificados
               (el enlace lleva a la lista de originales, fuentes y cambios). */}
-          {running || host ? null : (
+          {running ? null : (
           <View style={styles.footerWrap}>
             <Text style={[styles.footer, { color: p.dim }]}>{t(host ? 'app_footer' : 'web_footer')}</Text>
             <View style={styles.footerLinks}>
@@ -761,17 +683,6 @@ function Planner({ host }: { host?: PlannerHost }) {
             style={({ pressed }) => [styles.primary, { marginTop: 0, width: '100%', maxWidth: 520, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
           >
             <Text style={[styles.primaryText, { color: p.onAccent }]}>{t('web_create')}</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {stickyStart ? (
-        <View style={[styles.sticky, { backgroundColor: p.bg, borderTopColor: p.border }]}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={start}
-            style={({ pressed }) => [styles.primary, { marginTop: 0, width: '100%', maxWidth: 520, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
-          >
-            <Text style={[styles.primaryText, { color: p.onAccent }]}>{t('web_start')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -851,8 +762,6 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center', minHeight: 520, borderStyle: 'dashed' },
   emptyArt: { flexDirection: 'row', gap: 16, opacity: 0.9 },
   emptyText: { fontSize: 17, marginTop: 28, textAlign: 'center', maxWidth: 360, lineHeight: 24 },
-  today: { marginTop: 20, borderWidth: 1, borderRadius: 20, padding: 20 },
-  todayTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, lineHeight: 36, marginTop: 8 },
   resultHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   change: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   changeText: { fontSize: 15, fontWeight: '700' },
