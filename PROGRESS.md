@@ -141,6 +141,14 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
   aviso del descanso con el móvil bloqueado (necesita build de desarrollo).
 
 ## Log
+- 2026-11-26 (7) — **Fase 29 (R-195…R-197).** Inicio = la web (sin banca, sin
+  créditos); pestaña "Progreso" con calendario y filas. Tema fijo Noche;
+  Perfil sin Apariencia. `Session.goals` (de las respuestas del planner) y
+  `Session.health`. `lib/health.ts` (+ `.ios.ts` HealthKit, `.android.ts`
+  Health Connect): conectar desde Perfil, guardar "fuerza" al terminar, leer
+  pulso/calorías; reintento al abrir. `app.json`: plugins y permisos (texto de
+  HealthKit corregido: sí lee pulso y calorías). `expo export` ios/android OK.
+  Capturas 01–29, tienda y web regeneradas; tests 231/231.
 - 2026-11-26 (6) — **R-192…R-194 (1.1.0).** Perfil: fuera "Objetivo" (duplicado
   con Inicio), tarjetas como la web. Inicio: "Hoy toca" sin nivel, filas
   "4 × 10 · 55 kg", "Otro entreno" como enlace; `success()` al terminar.

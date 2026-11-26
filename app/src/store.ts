@@ -81,6 +81,10 @@ export interface Session {
   comments?: SessionComment[];
   /** R-172: se hizo la "Extra mile" (un ejercicio más tras acabar el plan). */
   extra_mile?: boolean;
+  /** R-196: lo que querías ese día (varios: crear músculo, abdominales…). */
+  goals?: Goal[];
+  /** R-196: guardado en Salud y lo que midió el reloj/pulsera (si lo hubo). */
+  health?: { saved?: boolean; avg_hr?: number; max_hr?: number; kcal?: number; start?: string; end?: string };
 }
 
 export interface SessionComment {
@@ -278,7 +282,7 @@ export const store = {
     if (gone?.photos?.length) await deletePhotos(gone.photos);
   },
   /** Cambia campos de una sesión (fotos, comentarios). */
-  async updateSession(id: string, patch: Partial<Pick<Session, 'photos' | 'comments'>>): Promise<Session | null> {
+  async updateSession(id: string, patch: Partial<Pick<Session, 'photos' | 'comments' | 'health'>>): Promise<Session | null> {
     const d = await read();
     const i = d.sessions.findIndex((x) => x.id === id);
     if (i < 0) return null;

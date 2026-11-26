@@ -270,6 +270,22 @@ function CameraIcon({ color, bg, active }: NavProps) {
   );
 }
 
+/** Progreso: calendario (anillas + cuadrícula; el activo, relleno). */
+function CalendarIcon({ color, bg, active }: NavProps) {
+  const ink = active ? bg : color;
+  return (
+    <View style={{ width: S, height: S, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 22, height: 21, marginTop: 3, borderRadius: 5, borderWidth: W, borderColor: color, backgroundColor: active ? color : 'transparent', paddingTop: 6, paddingHorizontal: 3, flexDirection: 'row', flexWrap: 'wrap', gap: 2 }}>
+        {[0, 1, 2, 3, 4, 5].map((k) => (
+          <View key={k} style={{ width: 3.5, height: 3.5, borderRadius: 1, backgroundColor: ink }} />
+        ))}
+      </View>
+      <View style={{ position: 'absolute', top: 0, left: 7, width: W, height: 6, borderRadius: 1, backgroundColor: color }} />
+      <View style={{ position: 'absolute', top: 0, right: 7, width: W, height: 6, borderRadius: 1, backgroundColor: color }} />
+    </View>
+  );
+}
+
 /** Perfil: persona (cabeza + hombros). */
 function PersonIcon({ color, active }: NavProps) {
   return (
@@ -286,7 +302,7 @@ export function TabIcon({
   bg = 'transparent',
   active = false,
 }: {
-  name: 'dashboard' | 'library' | 'session' | 'history' | 'profile';
+  name: 'dashboard' | 'library' | 'session' | 'history' | 'profile' | 'progress';
   color: string;
   /** Color de fondo de la barra (para los recortes del icono activo). */
   bg?: string;
@@ -297,6 +313,7 @@ export function TabIcon({
   if (name === 'library') return <DumbbellIcon {...props} />;
   if (name === 'session') return <CreateIcon {...props} />;
   if (name === 'profile') return <PersonIcon {...props} />;
+  if (name === 'progress') return <CalendarIcon {...props} />;
   return <CameraIcon {...props} />;
 }
 

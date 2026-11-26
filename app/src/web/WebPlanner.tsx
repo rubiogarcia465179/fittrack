@@ -60,7 +60,9 @@ export interface PlannerHost {
   active: { ws: WsState; kind: 'training' | 'benchmark' } | null;
   onActive: (ws: WsState | null, kind?: 'training' | 'benchmark') => void;
   /** Guarda la sesión terminada; devuelve la racha "Extra mile". */
-  onFinished: (ws: WsState, kind: 'training' | 'benchmark') => Promise<number>;
+  onFinished: (ws: WsState, kind: 'training' | 'benchmark', meta: { goals: Goal[]; tired: boolean }) => Promise<number>;
+  /** Arriba del todo (antes de la pantalla de la web): el calendario. */
+  top?: React.ReactNode;
   /** Debajo de la pantalla de la web: calendario y filas de la app. */
   below?: React.ReactNode;
   /** Idioma (arriba a la derecha, como en la web): la app lo recuerda. */
@@ -617,13 +619,15 @@ function Planner({ host }: { host?: PlannerHost }) {
             </View>
           </View>
           )}
+          {/* App: el calendario arriba (tu progreso), antes de la pantalla de la web. */}
+          {running ? null : host?.top}
 
           {running ? (
             <WebSession
               key={running.started}
               initial={running}
               onState={host ? (ws) => host.onActive(ws, runningKind) : undefined}
-              onFinished={host ? (ws) => host.onFinished(ws, runningKind) : undefined}
+              onFinished={host ? (ws) => host.onFinished(ws, runningKind, { goals, tired }) : undefined}
               noExtra={runningKind === 'benchmark'}
               byId={byId}
               onExit={() => setRunning(null)}
@@ -657,9 +661,10 @@ function Planner({ host }: { host?: PlannerHost }) {
 
           {/* Créditos: dibujos de Everkinetic con licencia CC BY-SA 3.0, modificados
               (el enlace lleva a la lista de originales, fuentes y cambios). */}
-          {running ? null : (
+          {/* App: los créditos viven en Perfil → "Licencias y créditos" (Inicio, solo lo importante). */}
+          {running || host ? null : (
           <View style={styles.footerWrap}>
-            <Text style={[styles.footer, { color: p.dim }]}>{t(host ? 'app_footer' : 'web_footer')}</Text>
+            <Text style={[styles.footer, { color: p.dim }]}>{t('web_footer')}</Text>
             <View style={styles.footerLinks}>
               {[
                 [t('web_footer_drawings'), DRAWINGS_CREDITS],

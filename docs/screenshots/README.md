@@ -6,11 +6,11 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 
 | # | Pantalla | Qué muestra |
 |---|----------|-------------|
-| 01 | Inicio | La pantalla de la web (cabecera e idiomas, preguntas, "Crear entreno" fijo); lo que toca hoy ya marcado según el historial |
-| 02 | Inicio · preguntas | Duración, material, Cansadísimo y, debajo, el calendario (lo único añadido) |
-| 03 | Inicio · calendario | Días entrenados; filas Historial (importar/eliminar), Ejercicios, Establecer marcas; créditos como en la web |
+| 01 | Inicio | Exactamente la web (cabecera e idiomas, preguntas, "Crear entreno"); lo que toca hoy, ya marcado. 3 pestañas: Inicio · Progreso · Perfil |
+| 02 | Inicio · preguntas | Duración, material, Cansadísimo; sin pregunta de banca ni créditos (Inicio = solo crear el entreno) |
+| 03 | Progreso | Pestaña nueva (R-197): calendario + Historial (importar/eliminar), Ejercicios, Establecer marcas |
 | 04 | Entreno creado | Igual que la web; pesos del historial |
-| 05 | Entreno · empezar | Consejo de pesos, Otro entreno, "Empezar entreno" y calendario |
+| 05 | Entreno · empezar | Consejo de pesos, Otro entreno, "Empezar entreno" |
 | 06 | Otro bloque + Cansadísimo | Piernas y core, rampa ligera |
 | 07 | Sesión (web) | Una serie: dibujo, ¿Cómo se hace? · Cambiar, reps y kg, línea de carga, "Serie hecha" |
 | 08 | ¿Cómo se hace? | La misma hoja que en la web |
@@ -18,7 +18,7 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 | 10 | Descanso | Cuenta atrás a pantalla completa, +15 s / Saltar, consejo |
 | 11 | Terminar | ¿Terminar el entreno? Seguir / Terminar |
 | 12 | Bien hecho | Resumen de la web + "Guardado en tu historial" |
-| 13 | Tras terminar | Inicio con hoy marcado en el calendario |
+| 13 | Progreso tras terminar | Hoy marcado en el calendario |
 | 14 | Sesión reanudada | Al reabrir la app, la sesión sigue donde estaba |
 | 15 | Historial | "Importar de la web" arriba; tarjetas como la web (borde, radio 20, sin sombra); "Eliminar" en píldora |
 | 16 | Importar | Pegar la conversación de WhatsApp (o el JSON) |
@@ -31,7 +31,7 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 | 23 | Primer entreno | "Aún no hay historial: empieza ligero…" |
 | 24 | Perfil | Sin cambios |
 | 25 | Ejercicios | Biblioteca desde Inicio |
-| 26 | Tema Día | Inicio en el tema inverso |
+| 26 | Perfil · más | Datos físicos, idioma y copia; sin temas (colores de la web). La tarjeta "Salud" solo aparece en iPhone/Android |
 | 27 | Inicio NL | Neerlandés |
 | 28 | Rueda | Registrar peso: filas con giro 3D, escala y opacidad (hilo nativo), unidad fija, valor en el botón blanco (R-193) |
 | 29 | Rueda · desplazada | Tres filas más: el botón sigue al valor centrado |

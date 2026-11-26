@@ -717,6 +717,11 @@ section('R-190 — sesión de la web en la app: guardar, importar de la web sin 
   await S.store.putSession({ ...old, duration_min: 40 });
   await S.store.putSession({ id: 'n', date: '2026-11-23', exercises: [] });
   eq([(await S.store.sessions()).length, (await S.store.sessions()).find((x) => x.id === 'o').duration_min], [3, 40], 'putSession: sustituye por id (Extra mile) o añade');
+  // R-196: objetivos del día y datos de Salud se guardan con la sesión.
+  await S.store.putSession({ id: 'g1', date: '2026-11-24', goals: ['build_muscle', 'abs'], exercises: [] });
+  const g1 = await S.store.updateSession('g1', { health: { saved: true, avg_hr: 128, max_hr: 161, kcal: 410 } });
+  eq([g1.goals, g1.health.avg_hr, g1.health.kcal], [['build_muscle', 'abs'], 128, 410], 'sesión con varios objetivos y pulso/calorías de Salud');
+  await S.store.deleteSession('g1');
   await S.store.deleteSession('i1');
   eq((await S.store.sessions()).map((x) => x.id).sort(), ['n', 'o'], 'borrar un entreno concreto deja el resto');
 }

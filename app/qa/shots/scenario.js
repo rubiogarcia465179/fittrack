@@ -30,11 +30,12 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   await shot('01-home');
   await scrollBy(700);
   await shot('02-home-questions');
-  await scrollBy(1400);
-  await shot('03-home-calendar');
+  await tapLabel('Progreso');
+  await shot('03-progress');
 
   // 04–05 Crear entreno → lista con pesos del historial
-  await scrollBy(-4000);
+  await tapLabel('Inicio');
+  await sleep(400);
   await tap('Crear entreno');
   await sleep(700);
   await shot('04-home-plan');
@@ -82,8 +83,8 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   await shot('12-session-summary');
   await tap('Nuevo entreno');
   await sleep(900);
-  await scrollBy(2400);
-  await shot('13-home-after-finish');
+  await tapLabel('Progreso');
+  await shot('13-progress-after-finish');
 
   // 14 Sesión en curso al volver a abrir la app (se guarda en cada cambio)
   await load({ ...base, 'fittrack.data.v1': DATA, ...active });
@@ -91,7 +92,7 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
 
   // 15–17 Historial: importar de la web (se añade, no se borra) y borrar uno
   await load({ ...base, 'fittrack.data.v1': DATA });
-  await scrollBy(2400);
+  await tapLabel('Progreso');
   await tap('Historial');
   await sleep(500);
   await shot('15-history');
@@ -117,14 +118,14 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
 
   // 19 Un día del calendario → solo ese día
   await load({ ...base, 'fittrack.data.v1': DATA });
-  await scrollBy(2400);
+  await tapLabel('Progreso');
   await tapLabel(`${Number(iso(-1).slice(8, 10))} `).catch(() => undefined);
   await sleep(500);
   await shot('19-history-day');
 
   // 20–21 Test de marcas (la sesión que estima tus pesos), con la pantalla de la web
   await load({ ...base, 'fittrack.data.v1': DATA });
-  await scrollBy(2400);
+  await tapLabel('Progreso');
   await tap('Establecer marcas');
   await sleep(700);
   await shot('20-benchmark-set');
@@ -153,14 +154,16 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   await sleep(900);
   await shot('29-wheel-scrolled');
   await load({ ...base, 'fittrack.data.v1': profile });
-  await scrollBy(2400);
+  await tapLabel('Progreso');
   await tap('Ejercicios');
   await sleep(400);
   await shot('25-library');
 
   // 26 Tema Día · 27 Neerlandés
-  await load({ ...base, 'fittrack.data.v1': profile, 'fittrack.theme.v1': 'day' });
-  await shot('26-theme-day');
+  await load({ ...base, 'fittrack.data.v1': profile });
+  await tapLabel('Perfil');
+  await scrollBy(1600);
+  await shot('26-profile-more');
   await load({ ...base, 'fittrack.lang': 'nl', 'fittrack.data.v1': profile });
   await shot('27-home-nl');
 };

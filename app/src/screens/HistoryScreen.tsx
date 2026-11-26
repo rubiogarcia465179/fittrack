@@ -199,6 +199,18 @@ export default function HistoryScreen({
                 {plural(sessionSets(s), t, 'hist_set', 'hist_sets_total')}
               </Text>
             </View>
+            {/* R-196: lo que querías ese día y lo que midió el reloj (si lo hubo). */}
+            {s.goals?.length ? (
+              <Text style={[styles.goalsText, { color: p.text }]}>{s.goals.map((g) => t(`goal_${g}`)).join(' + ')}</Text>
+            ) : null}
+            {s.health && (s.health.avg_hr || s.health.kcal) ? (
+              <Text style={[styles.cardMetaText, { color: p.secondary, marginTop: -4, marginBottom: 10 }]}>
+                {[
+                  s.health.avg_hr ? t('health_hr', { avg: s.health.avg_hr, max: s.health.max_hr ?? s.health.avg_hr }) : null,
+                  s.health.kcal ? `${s.health.kcal} kcal` : null,
+                ].filter(Boolean).join(' · ')}
+              </Text>
+            ) : null}
             {/* Fotos de la sesión (deslizables), como un post. */}
             {(s.photos || []).some((id) => photos[id]) ? (
               <View style={styles.photoWrap}>
@@ -477,6 +489,7 @@ const styles = StyleSheet.create({
   cardMetaText: {
     fontSize: 12,
   },
+  goalsText: { fontSize: 14, fontWeight: '700', marginTop: -4, marginBottom: 10 },
   cardVolume: {
     fontSize: 12,
     fontWeight: '600',

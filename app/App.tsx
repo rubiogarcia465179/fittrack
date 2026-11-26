@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, AccessibilityInfo } from 'react-native';
+import { View, Text, Pressable, StyleSheet, AccessibilityInfo, ScrollView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 // SafeAreaView de react-native está obsoleto: se usa react-native-safe-area-context.
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -34,16 +34,21 @@ import { saveHomePhoto } from './src/lib/homePhoto';
 import { saveBackupFile } from './src/lib/backupFile';
 import { cancelRestAlert } from './src/lib/restAlert';
 import { currentExerciseId } from './src/lib/merged-ids';
+import { connectHealth, healthProvider, readWorkoutStats, saveStrengthWorkout } from './src/lib/health';
+import type { Goal } from './src/lib/types';
 
 // R-190: 2 pestañas (Inicio · Perfil). Inicio = la pantalla de la web +
 // calendario; la sesión ocupa toda la pantalla (como en la web, sin barra).
 // Historial y Ejercicios se abren desde Inicio como pantallas con "atrás".
-type Tab = 'dashboard' | 'library' | 'history' | 'profile';
-const TABS: Tab[] = ['dashboard', 'profile'];
+// R-197 (Jobs): Inicio solo crea el entreno (como la web); "Progreso" reúne
+// calendario, Historial, Ejercicios y Establecer marcas.
+type Tab = 'dashboard' | 'progress' | 'library' | 'history' | 'profile';
+const TABS: Tab[] = ['dashboard', 'progress', 'profile'];
 /** Sesión en curso (la de la web) + tipo + id con el que se guarda. */
 const ACTIVE_KEY = 'fittrack.wsactive.v1';
 /** Formato anterior (pantalla de sesión vieja): se descarta al arrancar. */
 const OLD_ACTIVE_KEY = 'fittrack.active.v1';
+const HEALTH_KEY = 'fittrack.health.v1';
 export interface AppActive {
   ws: WsState;
   kind: 'training' | 'benchmark';
@@ -97,7 +102,10 @@ export default function App() {
     setUseFlag(on);
     void AsyncStorage.setItem(FLAG_KEY, on ? '1' : '0');
   };
-  const effectiveTheme = useFlag && nationality ? `flag:${nationality}` : themeId;
+  // R-196: la app con los colores de la web: siempre el tema Noche.
+  void useFlag;
+  void nationality;
+  const effectiveTheme = 'night';
   return (
     <SafeAreaProvider>
     <ThemeProvider themeId={effectiveTheme}>
@@ -228,8 +236,44 @@ function Root({
     persistActive({ ws, kind, id: active && active.ws.started === ws.started ? active.id : uid() });
   };
 
+  // R-196: Salud (Apple Salud / Health Connect), activable en Perfil.
+  const [healthOn, setHealthOn] = useState(false);
+  useEffect(() => {
+    void AsyncStorage.getItem(HEALTH_KEY).then((v) => setHealthOn(v === '1'));
+  }, []);
+  const toggleHealth = async (on: boolean): Promise<boolean> => {
+    const ok = on ? await connectHealth() : true;
+    const v = on && ok;
+    setHealthOn(v);
+    void AsyncStorage.setItem(HEALTH_KEY, v ? '1' : '0');
+    return v;
+  };
+  /** Guarda el entreno en Salud (una vez) y añade lo que midió el reloj. */
+  const syncHealth = async (s: Session, save: boolean) => {
+    const h = s.health;
+    if (!h?.start || !h.end) return;
+    const start = new Date(h.start);
+    const end = new Date(h.end);
+    const saved = save ? await saveStrengthWorkout(start, end, 'FitTrack') : !!h.saved;
+    const stats = await readWorkoutStats(start, end);
+    if (!saved && !stats) return;
+    const ns = await store.updateSession(s.id, { health: { ...h, saved: saved || h.saved, ...(stats || {}) } });
+    if (ns) setSessions((list) => list.map((x) => (x.id === ns.id ? ns : x)));
+  };
+  // Pulseras como Fitbit sincronizan más tarde: al abrir la app se completan
+  // los entrenos de los últimos 2 días que aún no tienen pulso ni calorías.
+  useEffect(() => {
+    if (!healthOn || !sessions.length) return;
+    const since = Date.now() - 2 * 86400000;
+    for (const s of sessions) {
+      const h = s.health;
+      if (h?.end && Date.parse(h.end) > since && (!h.saved || (h.avg_hr == null && h.kcal == null))) void syncHealth(s, !h.saved);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [healthOn, sessions.length]);
+
   /** Sesión terminada → historial (la "Extra mile" la vuelve a guardar con el mismo id). */
-  const onFinished = async (ws: WsState, kind: 'training' | 'benchmark'): Promise<number> => {
+  const onFinished = async (ws: WsState, kind: 'training' | 'benchmark', meta?: { goals: Goal[]; tired: boolean }): Promise<number> => {
     const exs = wsExercises(ws);
     let list = sessions;
     if (exs.length) {
@@ -248,9 +292,17 @@ function Root({
         extra_mile: ws.ex.some((x) => x.extra && x.sets.some((y) => y.done_at)) || undefined,
         created_at: prev?.created_at || new Date().toISOString(),
       }) as Session;
+      // R-196: lo que querías ese día (varios objetivos) y el cansancio.
+      if (kind === 'training' && meta?.goals?.length) s.goals = meta.goals;
+      if (meta?.tired) s.energy = 1;
+      const startD = new Date(ws.started);
+      const endD = new Date(ws.finished ?? Date.now());
+      s.health = { ...(prev?.health || {}), start: startD.toISOString(), end: endD.toISOString() };
       await store.putSession(s);
       list = sortByDate([s, ...sessions.filter((x) => x.id !== id)]);
       setSessions(list);
+      // R-196: a Salud en segundo plano (entreno de fuerza + pulso y calorías del reloj).
+      if (healthOn) void syncHealth(s, !prev?.health?.saved);
       if (kind === 'benchmark') {
         const entries = benchmarkEntries(exs, {});
         if (entries.length) await store.setBenchmarks(entries);
@@ -336,6 +388,17 @@ function Root({
     });
   };
 
+  const homeProps = {
+    exercises,
+    sessions,
+    benchmarks: effBench,
+    onOpenHistory: (d?: string) => {
+      setHistDate(d || null);
+      setTab('history');
+    },
+    onOpenLibrary: () => setTab('library'),
+    onStartBenchmark: startBenchmark,
+  };
   const openExercise = (id: string) => setDetailId(id);
   const detail = detailId ? exercises.find((e) => e.id === detailId) || exercises[0] : null;
   const bgColors = GRADIENT.bg;
@@ -373,28 +436,20 @@ function Root({
                 onActive={onActive}
                 onFinished={onFinished}
                 onPickLang={pickLang}
-                below={
-                  <HomeBelow
-                    exercises={exercises}
-                    sessions={sessions}
-                    benchmarks={effBench}
-                    onOpenHistory={(d) => {
-                      setHistDate(d || null);
-                      setTab('history');
-                    }}
-                    onOpenLibrary={() => setTab('library')}
-                    onStartBenchmark={startBenchmark}
-                  />
-                }
               />
+            ) : screen === 'progress' ? (
+              <ScrollView contentContainerStyle={styles.progress}>
+                <Text style={[styles.progressTitle, { color: p.text }]} accessibilityRole="header">{t('nav_progress')}</Text>
+                <HomeBelow {...homeProps} />
+              </ScrollView>
             ) : screen === 'library' ? (
               <View style={{ flex: 1 }}>
-                <BackBar label={t('nav_dashboard')} onBack={() => setTab('dashboard')} />
+                <BackBar label={t('nav_progress')} onBack={() => setTab('progress')} />
                 <LibraryScreen exercises={exercises} onOpenExercise={openExercise} />
               </View>
             ) : screen === 'history' ? (
               <View style={{ flex: 1 }}>
-                <BackBar label={t('nav_dashboard')} onBack={() => setTab('dashboard')} />
+                <BackBar label={t('nav_progress')} onBack={() => setTab('progress')} />
                 <HistoryScreen
                   sessions={sessions}
                   exercises={exercises}
@@ -423,6 +478,7 @@ function Root({
                 onProfileChanged={setProfile}
                 themeId={themeId}
                 onPickTheme={onPickTheme}
+                health={healthProvider ? { provider: healthProvider, on: healthOn, onToggle: toggleHealth } : undefined}
               />
             )}
           </View>
@@ -436,7 +492,7 @@ function Root({
         style={[styles.tabbar, { backgroundColor: p.tabBarBg, borderTopColor: p.border }]}
       >
         {TABS.map((tb) => {
-          const isActive = !detail && (tab === tb || (tb === 'dashboard' && (tab === 'history' || tab === 'library')));
+          const isActive = !detail && (tab === tb || (tb === 'progress' && (tab === 'history' || tab === 'library')));
           const label = t(`nav_${tb}`);
           return (
             <Pressable
@@ -464,6 +520,8 @@ function Root({
 }
 
 const styles = StyleSheet.create({
+  progress: { paddingHorizontal: 20, paddingBottom: 40 },
+  progressTitle: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8, marginTop: 16 },
   safe: {
     flex: 1,
   },

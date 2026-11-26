@@ -435,6 +435,14 @@ Sin contar dibujos (R-151) ni la prueba en iPhone (decisión del usuario). Nota:
 
 ## Hecho recientemente
 
+### Fase 29 — App = web, Salud y Progreso (2026-11-26, R-195…R-199)
+- [x] Inicio exactamente la web (sin banca ni créditos); 3 pestañas Inicio · Progreso · Perfil.
+- [x] Colores de la web en toda la app (solo Noche); Perfil sin temas ni foto; tarjeta "Salud".
+- [x] Objetivos (varios) guardados en cada entreno y visibles en Historial.
+- [x] Apple Salud / Health Connect: entreno de fuerza + pulso y calorías (dependencias aprobadas). ⛔ Probar en iPhone y Android reales (usuario; necesita build nuevo con `eas build`).
+- [ ] ⛔ R-198 barra de navegación: el usuario elige entre las opciones propuestas.
+- [ ] ⛔ R-199 Fitbit en iPhone (Web API de Fitbit): decisión del usuario.
+
 ### Fase 28 — La app copia la web (2026-11-26, R-190) ✅
 - [x] Inicio = pantalla de la web + calendario; lo que toca hoy marcado y cambiable; Cansadísimo.
 - [x] Pesos desde el historial (progresión + estimación desde marcas reales; nivel igual); sin pregunta de banca.

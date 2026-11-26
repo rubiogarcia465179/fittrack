@@ -73,7 +73,8 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.INTERNET"
+        "android.permission.INTERNET",
+        "android.permission.health.WRITE_EXERCISE"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
@@ -94,7 +95,16 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "FitTrack reads your heart rate and active calories only for the time of each workout, to show them in your history. Nothing leaves your phone.",
+          "NSHealthUpdateUsageDescription": "FitTrack saves each workout you finish to Health as Traditional Strength Training, with its start and end.",
+          "background": false
+        }
+      ],
+      "react-native-health-connect"
     ],
     "description": "Your gym workout, simple. Today's plan in one tap, every set in two, real progress. No account, no cloud.",
     "extra": {

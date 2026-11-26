@@ -22,6 +22,7 @@ export function HomeBelow({
   onOpenHistory,
   onOpenLibrary,
   onStartBenchmark,
+  part,
 }: {
   exercises: ExerciseRow[];
   sessions: Session[];
@@ -30,6 +31,8 @@ export function HomeBelow({
   onOpenHistory: (date?: string) => void;
   onOpenLibrary: () => void;
   onStartBenchmark: () => void;
+  /** R-196: el calendario va arriba en Inicio y las filas abajo. */
+  part?: 'calendar' | 'rows';
 }) {
   const { t, i18n } = useTranslation();
   const { p } = useTheme();
@@ -51,10 +54,12 @@ export function HomeBelow({
   }, [sessions, benchmarks, groupOf]);
   const hasRecords = benchmarks.length > 0;
 
+  const calendarOnly = part === 'calendar';
+  const rowsOnly = part === 'rows';
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, calendarOnly && { marginTop: 8 }]}>
       {/* Primer arranque: sin entrenos no hay nada que marcar; aparece con el primero. */}
-      {sessions.length ? (
+      {!rowsOnly && sessions.length ? (
       <View style={[styles.calendar, { borderColor: p.border, backgroundColor: p.card }]}>
         <MonthCalendar
           lang={i18n.language}
@@ -70,11 +75,13 @@ export function HomeBelow({
         />
       </View>
       ) : null}
+      {calendarOnly ? null : (
       <View style={[styles.rows, { borderTopColor: p.border }]}>
         <Row title={t('hist_title')} sub={t('home_history_sub', { count: sessions.length })} onPress={() => onOpenHistory()} />
         <Row title={t('nav_exercises')} sub={t('home_exercises_sub', { n: exercises.length })} onPress={onOpenLibrary} />
         <Row title={t('records_test_btn')} sub={t(hasRecords ? 'home_records_again' : 'home_first_sub')} onPress={onStartBenchmark} />
       </View>
+      )}
     </View>
   );
 }
@@ -98,7 +105,7 @@ function Row({ title, sub, onPress }: { title: string; sub?: string; onPress: ()
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 32 },
+  wrap: { width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 20 },
   calendar: { borderWidth: 1, borderRadius: 20, padding: 12, overflow: 'hidden' },
   rows: { marginTop: 20, borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },

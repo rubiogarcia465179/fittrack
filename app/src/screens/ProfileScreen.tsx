@@ -9,7 +9,7 @@
  * Todo es opcional: si no se rellena, la pantalla no fuerza nada.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Linking } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Linking, Switch } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Session } from '../store';
 import { store, type Backup, type Profile, type ProfileEntry, type Sex } from '../store';
@@ -64,6 +64,7 @@ export default function ProfileScreen({
   onProfileChanged,
   themeId,
   onPickTheme,
+  health,
 }: {
   sessions: Session[]; // recientes primero
   onHeightLogged: () => void;
@@ -78,6 +79,8 @@ export default function ProfileScreen({
   /** Tema visual: Noche o Día (los demás temas salieron en la Fase 11i). */
   themeId: ThemeId;
   onPickTheme: (id: ThemeId) => void;
+  /** R-196: guardar entrenos en Apple Salud / Health Connect (y leer pulso y calorías). */
+  health?: { provider: 'apple' | 'android'; on: boolean; onToggle: (on: boolean) => Promise<boolean> };
 }) {
   const { t, i18n } = useTranslation();
   const { p, SHADOW } = useTheme();
@@ -98,6 +101,7 @@ export default function ProfileScreen({
   // "Más temas" (abierto si ya usas uno de ellos o la bandera).
   const [energyOpen, setEnergyOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [healthMsg, setHealthMsg] = useState('');
   const renderTheme = (id: ThemeId) => {
     const th = THEMES[id];
     const on = themeId === id;
@@ -300,45 +304,31 @@ export default function ProfileScreen({
         {/* Sin "Objetivo": se elige en Inicio, cada día (Jobs, R-192: una sola vez cada cosa). */}
       </View>
 
-      {/* ---- 3b. Apariencia: Noche / Día y foto de Inicio ---- */}
-      <View style={[styles.card, card]}>
-        <Text style={[styles.cardLabel, { color: p.secondary, marginBottom: 6 }]}>{t('profile_appearance')}</Text>
-        <View style={styles.themeRow} accessibilityRole="radiogroup" accessibilityLabel={t('profile_theme')}>
-          {BASIC_THEMES.map((id) => renderTheme(id))}
-        </View>
-        {canPickPhoto ? (
-          <View style={[styles.photoRow, { borderTopColor: p.border }]}>
-            {homePhoto ? (
-              <Image source={{ uri: homePhoto }} style={[styles.photoThumb, { borderColor: p.border }]} resizeMode="cover" accessibilityLabel={t('profile_home_photo')} />
-            ) : (
-              <View style={[styles.photoThumb, styles.photoEmpty, { borderColor: p.border }]} />
-            )}
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={[styles.flagTitle, { color: p.text }]}>{t('profile_home_photo')}</Text>
-              <Text style={[styles.flagSub, { color: p.secondary }]}>{t('profile_home_photo_sub')}</Text>
-              <View style={styles.photoActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={changeHomePhoto}
-                  style={({ pressed }) => [styles.photoBtn, { borderColor: p.border, opacity: pressed ? 0.7 : 1 }]}
-                >
-                  <Text style={[styles.photoBtnText, { color: p.text }]}>{homePhoto ? t('home_photo_change') : t('home_photo_pick')}</Text>
-                </Pressable>
-                {homePhoto ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={resetHomePhoto}
-                    hitSlop={8}
-                    style={({ pressed }) => [styles.photoReset, { opacity: pressed ? 0.6 : 1 }]}
-                  >
-                    <Text style={[styles.photoBtnText, { color: p.secondary }]}>{t('home_photo_remove')}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
+      {/* ---- 3b. Salud (R-196): sin temas ni foto (la app tiene los colores de la web) ---- */}
+      {health ? (
+        <View style={[styles.card, card]}>
+          <Text style={[styles.cardLabel, { color: p.secondary }]}>{t('health_title')}</Text>
+          <View style={styles.healthRow}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={[styles.flagTitle, { color: p.text }]}>{t(health.provider === 'apple' ? 'health_apple' : 'health_android')}</Text>
+              <Text style={[styles.flagSub, { color: p.secondary }]}>{t('health_sub')}</Text>
             </View>
+            <Switch
+              value={health.on}
+              onValueChange={(v) => {
+                void health.onToggle(v).then((ok) => {
+                  if (v && !ok) setHealthMsg(t('health_denied'));
+                  else setHealthMsg('');
+                });
+              }}
+              accessibilityLabel={t(health.provider === 'apple' ? 'health_apple' : 'health_android')}
+              trackColor={{ true: p.accent, false: p.border }}
+              thumbColor={health.on ? p.onAccent : p.secondary}
+            />
           </View>
-        ) : null}
-      </View>
+          {healthMsg ? <Text style={[styles.flagSub, { color: p.text }]}>{healthMsg}</Text> : null}
+        </View>
+      ) : null}
 
       {/* ---- 4. Ajustes: idioma + tus datos, una sola tarjeta ---- */}
       <DataSection
@@ -549,6 +539,7 @@ function TrendCard({
 }
 
 const styles = StyleSheet.create({
+  healthRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   body: {
     padding: 20,
     paddingBottom: 32,

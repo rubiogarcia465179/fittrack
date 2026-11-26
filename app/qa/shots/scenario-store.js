@@ -39,12 +39,10 @@ module.exports = async ({ load, shot, tap, tapLabel, scrollBy, sleep, evaluate, 
     await tap(t.howto_button);
     await sleep(800);
     await n(3);
-    // 4 Tu historial: calendario + filas (importar de la web)
+    // 4 Progreso: calendario + historial (importar de la web)
     await load(seed);
-    await sleep(700);
-    // El calendario arriba del todo (sin texto cortado por encima).
-    await evaluate(`(() => { const el = [...document.querySelectorAll('div')].reverse().find((e) => /^\\S+ \\d{4}$/.test((e.innerText || '').trim())); if (!el) return false; el.scrollIntoView({ block: 'start' }); const s = [...document.querySelectorAll('div')].find((d) => d.scrollHeight > d.clientHeight + 50 && getComputedStyle(d).overflowY !== 'visible'); if (s) s.scrollTop -= 36; return true; })()`);
-    await sleep(500);
+    await tapLabel(t.nav_progress);
+    await sleep(600);
     await n(4);
     // 5 Perfil: tus datos, copia de seguridad (al final)
     await load(seed);

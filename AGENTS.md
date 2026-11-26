@@ -356,4 +356,6 @@ se propone como ⛔ en TASKS. Detalle en `.claude/skills/stevejobs/SKILL.md`.
 - Sesión en curso: `fittrack.wsactive.v1` (`{ ws, kind, id }`).
 - Capturas desde WSL: `node.exe` de Windows con rutas `\\wsl.localhost\Ubuntu-24.04\...`
   (ver `docs/screenshots/README.md`).
+- Salud (R-196): `app/src/lib/health.ts` (web/no-op), `health.ios.ts` (HealthKit), `health.android.ts` (Health Connect). Necesita build nativo (`eas build`); en el build web de capturas la tarjeta "Salud" no aparece.
+- Pestañas (R-197): Inicio (planner) · Progreso (calendario + filas) · Perfil.
 
