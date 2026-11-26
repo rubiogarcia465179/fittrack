@@ -12,44 +12,52 @@ FitTrack : Muscu en salle
 ```
 Ta séance, en un geste
 ```
-**Texto promocional** (163/170)
+**Texto promocional** (167/170)
 ```
-Le plan du jour en une touche, chaque série en deux, de vrais progrès. Dessins et vidéos pour chaque exercice. Sans compte ni cloud : tout reste sur ton téléphone.
+Ouvre l'app et ta séance du jour est prête, avec des charges d'après ton historique. Une série à la fois. Sans compte ni cloud : tes données restent sur ton téléphone.
 ```
 **Palabras clave** (98/100)
 ```
 salle,gym,musculation,entraînement,poids,force,muscle,séries,répétitions,programme,carnet,exercice
 ```
-**Descripción** (1661/4000)
+**Descripción** (1773/4000)
 ```
-FitTrack est une app de salle de sport qui réfléchit pour toi, pour que tu n'aies plus qu'à soulever.
+FitTrack est une app de muscu qui réfléchit pour toi, pour que tu n'aies qu'à soulever.
 
-LE PLAN DU JOUR, DÉCIDÉ
-Ouvre l'app et elle te dit quoi travailler aujourd'hui : pectoraux et bras, dos, jambes… Une touche pour commencer, une pour changer. Choisis la durée, l'intensité, ton énergie et ton objectif, et FitTrack crée la séance.
+TA SÉANCE DU JOUR, PRÊTE
+Ouvre l'app et la séance du jour est déjà faite : ce que tu n'as pas travaillé depuis le plus longtemps, avec ses exercices et ses charges. Un bouton : Commencer la séance. Envie d'autre chose ? « Changer » et tu choisis quoi travailler, ton objectif, le temps et le matériel.
 
-CHAQUE SÉRIE EN DEUX TOUCHES
-Seul l'exercice en cours est à l'écran. Choisis répétitions et charge avec une molette, comme l'alarme de l'iPhone, et la série est faite. Le repos démarre tout seul et te prévient même téléphone verrouillé.
+DES CHARGES D'APRÈS TON HISTORIQUE
+Si tu as fait toutes tes répétitions la dernière fois, FitTrack passe à la charge suivante qui existe vraiment (haltère de 12 à 14, barre par 2,5 kg). Pour ce que tu n'as pas encore fait, il estime d'après tes vrais records. Tu pars de zéro ? Un test court avec les 5 classiques.
 
-UNE PROGRESSION FIABLE
-Si tu as fait toutes les répétitions la dernière fois, FitTrack te propose 2,5 kg de plus, ou tu gardes la charge en une touche. Tes records s'allument en vert au moment où tu les soulèves. Records et 1RM estimé viennent uniquement des séries réellement faites.
+UNE SÉRIE À LA FOIS
+À l'écran, seulement l'essentiel : l'exercice et son dessin, répétitions et kilos, comment charger la barre et un bouton, « Série faite ». Le repos occupe l'écran, décompte et te prévient même téléphone verrouillé. Machine prise ? « Changer » t'en propose une semblable sans rien perdre.
 
-SAVOIR COMMENT FAIRE
-205 exercices réels, chacun avec trois étapes simples, un dessin de la position de départ et d'arrivée pour les classiques et une courte vidéo qui se lit dans l'app.
+ÉPUISÉ ?
+Une touche et la séance commence léger puis monte peu à peu.
 
-TON CARNET D'ENTRAÎNEMENT
-Chaque séance devient une publication avec tes séries, ton ressenti, tes photos et tes commentaires.
+VOIR COMMENT FAIRE
+205 exercices, chacun avec trois étapes simples, des dessins et une courte vidéo dans l'app.
 
-PRIVÉE PAR CONCEPTION
-Sans compte, sans inscription, sans cloud, sans pub, sans pistage. Tout reste sur ton téléphone. Enregistre une sauvegarde complète dans un fichier (Fichiers, iCloud Drive ou un dossier) et restaure-la sur un nouveau téléphone en quelques secondes.
+TON HISTORIQUE
+Un calendrier de tes jours d'entraînement et chaque séance avec ses séries, photos et commentaires. Importe les séances faites sur le web sans rien effacer et supprime celles que tu veux.
+
+PRIVÉE PAR NATURE
+Sans compte, sans inscription, sans cloud, sans pub, sans pistage. Tout reste sur ton téléphone. Une sauvegarde complète dans un fichier pour passer à un nouveau téléphone.
 
 DANS TA LANGUE
-Français, anglais, espagnol et néerlandais, changement instantané.
+Français, anglais, espagnol et néerlandais.
 
 Crédits : base d'exercices de wger.de (CC BY-SA). Dessins d'Everkinetic (CC BY-SA 3.0, modifiés). Vidéos de YouTube.
 ```
-**Novedades de esta versión**
+**Novedades de esta versión (1.1)**
 ```
-Première version : le plan du jour, les séries en une touche, dessins et vidéos de chaque exercice, carnet avec photos et sauvegarde complète.
+FitTrack 1.1, plus simple :
+• À l'ouverture, ta séance du jour est prête, avec un seul bouton : Commencer la séance.
+• Les charges viennent de ton historique : toutes les répétitions faites, elles montent.
+• Nouvel écran de séance : une série à la fois, repos plein écran et changer d'exercice sans rien perdre.
+• « Épuisé » : une touche et la séance commence en douceur.
+• Importe les séances faites sur le web sans effacer ton historique, et supprime celles que tu veux.
 ```
 **Capturas (6,9", 1320 × 2868)**: `docs/store/apple/fr-1.png` … `fr-5.png`
 
@@ -61,32 +69,35 @@ FitTrack : Muscu en salle
 ```
 **Descripción breve** (77/80)
 ```
-La muscu, simple : plan du jour, chaque série en deux touches, vrais progrès.
+Ta séance du jour, prête : une série à la fois, charges selon ton historique.
 ```
-**Descripción completa** (1661/4000)
+**Descripción completa** (1773/4000)
 ```
-FitTrack est une app de salle de sport qui réfléchit pour toi, pour que tu n'aies plus qu'à soulever.
+FitTrack est une app de muscu qui réfléchit pour toi, pour que tu n'aies qu'à soulever.
 
-LE PLAN DU JOUR, DÉCIDÉ
-Ouvre l'app et elle te dit quoi travailler aujourd'hui : pectoraux et bras, dos, jambes… Une touche pour commencer, une pour changer. Choisis la durée, l'intensité, ton énergie et ton objectif, et FitTrack crée la séance.
+TA SÉANCE DU JOUR, PRÊTE
+Ouvre l'app et la séance du jour est déjà faite : ce que tu n'as pas travaillé depuis le plus longtemps, avec ses exercices et ses charges. Un bouton : Commencer la séance. Envie d'autre chose ? « Changer » et tu choisis quoi travailler, ton objectif, le temps et le matériel.
 
-CHAQUE SÉRIE EN DEUX TOUCHES
-Seul l'exercice en cours est à l'écran. Choisis répétitions et charge avec une molette, comme l'alarme de l'iPhone, et la série est faite. Le repos démarre tout seul et te prévient même téléphone verrouillé.
+DES CHARGES D'APRÈS TON HISTORIQUE
+Si tu as fait toutes tes répétitions la dernière fois, FitTrack passe à la charge suivante qui existe vraiment (haltère de 12 à 14, barre par 2,5 kg). Pour ce que tu n'as pas encore fait, il estime d'après tes vrais records. Tu pars de zéro ? Un test court avec les 5 classiques.
 
-UNE PROGRESSION FIABLE
-Si tu as fait toutes les répétitions la dernière fois, FitTrack te propose 2,5 kg de plus, ou tu gardes la charge en une touche. Tes records s'allument en vert au moment où tu les soulèves. Records et 1RM estimé viennent uniquement des séries réellement faites.
+UNE SÉRIE À LA FOIS
+À l'écran, seulement l'essentiel : l'exercice et son dessin, répétitions et kilos, comment charger la barre et un bouton, « Série faite ». Le repos occupe l'écran, décompte et te prévient même téléphone verrouillé. Machine prise ? « Changer » t'en propose une semblable sans rien perdre.
 
-SAVOIR COMMENT FAIRE
-205 exercices réels, chacun avec trois étapes simples, un dessin de la position de départ et d'arrivée pour les classiques et une courte vidéo qui se lit dans l'app.
+ÉPUISÉ ?
+Une touche et la séance commence léger puis monte peu à peu.
 
-TON CARNET D'ENTRAÎNEMENT
-Chaque séance devient une publication avec tes séries, ton ressenti, tes photos et tes commentaires.
+VOIR COMMENT FAIRE
+205 exercices, chacun avec trois étapes simples, des dessins et une courte vidéo dans l'app.
 
-PRIVÉE PAR CONCEPTION
-Sans compte, sans inscription, sans cloud, sans pub, sans pistage. Tout reste sur ton téléphone. Enregistre une sauvegarde complète dans un fichier (Fichiers, iCloud Drive ou un dossier) et restaure-la sur un nouveau téléphone en quelques secondes.
+TON HISTORIQUE
+Un calendrier de tes jours d'entraînement et chaque séance avec ses séries, photos et commentaires. Importe les séances faites sur le web sans rien effacer et supprime celles que tu veux.
+
+PRIVÉE PAR NATURE
+Sans compte, sans inscription, sans cloud, sans pub, sans pistage. Tout reste sur ton téléphone. Une sauvegarde complète dans un fichier pour passer à un nouveau téléphone.
 
 DANS TA LANGUE
-Français, anglais, espagnol et néerlandais, changement instantané.
+Français, anglais, espagnol et néerlandais.
 
 Crédits : base d'exercices de wger.de (CC BY-SA). Dessins d'Everkinetic (CC BY-SA 3.0, modifiés). Vidéos de YouTube.
 ```

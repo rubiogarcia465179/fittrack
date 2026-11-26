@@ -27,7 +27,7 @@ regeneran con:
 ## Datos fijos de la app
 
 - Nombre visible: **FitTrack** · Bundle ID iOS / paquete Android: **nl.fittrack.app**
-- Versión 1.0.0 (build 1 / versionCode 1) · Solo iPhone (sin iPad), vertical.
+- Versión 1.1.0 (build automático en EAS; versionCode 1 → súbelo en Google si hace falta) · Solo iPhone (sin iPad), vertical.
 - Categoría: **Salud y forma física** (Health & Fitness).
 - Edad: **4+** (Apple) / **Para todos** (Google): sin contenido sensible.
 - Precio: gratis · Sin compras dentro de la app · Sin anuncios.

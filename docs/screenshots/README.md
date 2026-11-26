@@ -33,6 +33,8 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 | 25 | Ejercicios | Biblioteca desde Inicio |
 | 26 | Tema Día | Inicio en el tema inverso |
 | 27 | Inicio NL | Neerlandés |
+| 28 | Rueda | Registrar peso: filas con giro 3D, escala y opacidad (hilo nativo), unidad fija, valor en el botón blanco (R-193) |
+| 29 | Rueda · desplazada | Tres filas más: el botón sigue al valor centrado |
 
 **Vídeo** — `video-iphone16.mp4` (H.264, 786×1704, 30 fps): el mismo recorrido que las capturas.
 

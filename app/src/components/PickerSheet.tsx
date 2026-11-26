@@ -3,11 +3,12 @@
  *  muestra y lo confirma (sin botón "Usar"). Para valores exactos o grandes,
  *  "Escribir" abre el teclado numérico. Altura: unidad cm / m (`altUnit`).
  *  La API (props) es la de la hoja anterior, así los llamadores no cambian. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Modal,
+  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -19,6 +20,7 @@ import { RADII } from '../theme';
 import { useTheme } from '../theme-context';
 import { useScale, fs } from '../scale';
 import { XGlyph } from './TabIcon';
+import { tick } from '../lib/haptics';
 
 export interface PickerSheetProps {
   open: boolean;
@@ -44,7 +46,7 @@ export function fmtNum(v: number): string {
   return s.replace('.', ',');
 }
 
-const ITEM = 46; // alto de cada fila de la rueda
+const ITEM = 44; // alto de cada fila de la rueda
 const VISIBLE = 5; // filas visibles (la central es la elegida)
 const MAX_ITEMS = 600; // la rueda nunca pinta más filas que esto
 
@@ -98,7 +100,15 @@ export function PickerSheet({
   const [txt, setTxt] = useState('');
   const [useAlt, setUseAlt] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const scrollRef = useRef<any>(null); // (mismo tipado que SessionScreen: RN 0.88)
+  const scrollRef = useRef<any>(null); // Animated.FlatList (RN 0.88)
+  // R-193 (rueda fluida): la posición vive en un Animated.Value que mueve el
+  // hilo nativo (escala, opacidad y giro de cada fila sin pasar por React).
+  // React solo se entera cuando cambia el valor centrado (botón + "clic").
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const idxRef = useRef(idx);
+  // Fijo: si cambiara con cada valor, la lista podría volver a colocarse al deslizar.
+  const initialIdx = useRef(idx);
+  idxRef.current = idx;
 
   useEffect(() => {
     if (!open) return;
@@ -106,19 +116,40 @@ export function PickerSheet({
     setIdx(i);
     setTyping(false);
     setTxt(value > 0 ? fmtNum(value).replace(',', '.') : '');
-    const t1 = setTimeout(() => scrollRef.current?.scrollTo({ y: i * ITEM, animated: false }), 0);
+    scrollY.setValue(i * ITEM);
+    const t1 = setTimeout(() => scrollRef.current?.scrollToOffset({ offset: i * ITEM, animated: false }), 0);
     return () => clearTimeout(t1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, value]);
 
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.max(0, Math.min(items.length - 1, Math.round(e.nativeEvent.contentOffset.y / ITEM)));
-    if (i !== idx) setIdx(i);
-  };
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: Platform.OS !== 'web',
+        listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          const i = Math.max(0, Math.min(items.length - 1, Math.round(e.nativeEvent.contentOffset.y / ITEM)));
+          if (i !== idxRef.current) {
+            idxRef.current = i;
+            setIdx(i);
+            tick();
+          }
+        },
+      }),
+    [items.length, scrollY],
+  );
+  const goTo = useCallback((i: number) => scrollRef.current?.scrollToOffset({ offset: i * ITEM, animated: true }), []);
 
   // Valor mostrado (unidad alternativa solo cambia la etiqueta).
   const show = (v: number) => (useAlt && altUnit ? (v * altUnit.factor).toFixed(altUnit.decimals).replace('.', ',') : fmtNum(v));
   const shownUnit = useAlt && altUnit ? altUnit.unit : unit;
+  // Estable mientras se desliza (solo cambia con cm/m, tema o tamaño de letra).
+  const renderRow = useCallback(
+    ({ item, index }: { item: number; index: number }) => (
+      <WheelRow i={index} label={show(item)} scrollY={scrollY} color={p.text} size={fs(scale, 24)} onPress={goTo} />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [useAlt, p.text, scale, scrollY, goTo],
+  );
 
   const typed = (() => {
     const n = parseFloat(txt.replace(',', '.'));
@@ -192,52 +223,47 @@ export function PickerSheet({
                 pointerEvents="none"
                 style={[styles.band, { top: ITEM * 2, height: ITEM, backgroundColor: p.fieldBg, borderColor: p.border }]}
               />
-              <ScrollView
+              <Animated.FlatList
                 ref={scrollRef}
+                data={items}
+                keyExtractor={(v: number, i: number) => `${v}-${i}`}
+                getItemLayout={(_: unknown, i: number) => ({ length: ITEM, offset: ITEM * i, index: i })}
+                // Sin initialScrollIndex (en web recoloca la lista al primer desplazamiento):
+                // posición inicial con contentOffset (iOS) y scrollToOffset al abrir.
+                contentOffset={{ x: 0, y: initialIdx.current * ITEM }}
+                // Web: sin virtualizar (el "scroll-snap" del navegador tomaría los huecos
+                // de la lista virtual como puntos de imán y saltaría al principio).
+                initialNumToRender={Platform.OS === 'web' ? items.length : VISIBLE + 6}
+                maxToRenderPerBatch={Platform.OS === 'web' ? items.length : 16}
+                windowSize={Platform.OS === 'web' ? 10000 : 7}
+                removeClippedSubviews={Platform.OS === 'android'}
                 showsVerticalScrollIndicator={false}
                 snapToInterval={ITEM}
-                decelerationRate="fast"
+                // iOS: inercia natural (como la rueda del sistema); el imán ya para en cada fila.
+                decelerationRate={Platform.OS === 'ios' ? 'normal' : 'fast'}
+                bounces
+                overScrollMode="never"
                 onScroll={onScroll}
-                scrollEventThrottle={16}
+                scrollEventThrottle={1}
                 contentContainerStyle={{ paddingVertical: ITEM * 2 }}
                 accessibilityRole="adjustable"
                 accessibilityLabel={title}
                 accessibilityValue={{ text: `${items[idx] != null ? show(items[idx]) : ''} ${shownUnit}` }}
                 // VoiceOver: deslizar arriba/abajo cambia el valor (los ítems están ocultos).
                 accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-                onAccessibilityAction={(e) => {
+                onAccessibilityAction={(e: { nativeEvent: { actionName: string } }) => {
                   const step = e.nativeEvent.actionName === 'increment' ? 1 : e.nativeEvent.actionName === 'decrement' ? -1 : 0;
                   if (!step) return;
-                  const i = Math.max(0, Math.min(items.length - 1, idx + step));
-                  setIdx(i);
-                  scrollRef.current?.scrollTo({ y: i * ITEM, animated: true });
+                  goTo(Math.max(0, Math.min(items.length - 1, idx + step)));
                 }}
-              >
-                {items.map((v, i) => {
-                  const d = Math.abs(i - idx);
-                  return (
-                    <Pressable
-                      key={`${v}-${i}`}
-                      onPress={() => scrollRef.current?.scrollTo({ y: i * ITEM, animated: true })}
-                      style={styles.item}
-                      accessibilityElementsHidden
-                    >
-                      <Text
-                        style={{
-                          color: d === 0 ? p.text : p.secondary,
-                          fontSize: fs(scale, d === 0 ? 26 : 20),
-                          fontWeight: d === 0 ? '700' : '500',
-                          opacity: d === 0 ? 1 : d === 1 ? 0.75 : 0.4,
-                          fontVariant: ['tabular-nums'],
-                        }}
-                      >
-                        {show(v)}
-                        {d === 0 && shownUnit ? <Text style={{ fontSize: fs(scale, 16), color: p.secondary }}>{`  ${shownUnit}`}</Text> : null}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+                renderItem={renderRow}
+              />
+              {/* La unidad no se mueve: fija a la derecha de la banda (sin saltos de texto). */}
+              {shownUnit ? (
+                <Text pointerEvents="none" style={[styles.bandUnit, { top: ITEM * 2, height: ITEM, lineHeight: ITEM, color: p.secondary, fontSize: fs(scale, 16) }]}>
+                  {shownUnit}
+                </Text>
+              ) : null}
             </View>
           )}
 
@@ -273,7 +299,48 @@ export function PickerSheet({
   );
 }
 
+/** Una fila: su escala, opacidad y giro salen de la posición (hilo nativo).
+ *  Memo: elegir otro valor no vuelve a pintar las filas. */
+const WheelRow = memo(function WheelRow({
+  i,
+  label,
+  scrollY,
+  color,
+  size,
+  onPress,
+}: {
+  i: number;
+  label: string;
+  scrollY: Animated.Value;
+  color: string;
+  size: number;
+  onPress: (i: number) => void;
+}) {
+  const c = i * ITEM;
+  const range = [c - 3 * ITEM, c - 2 * ITEM, c - ITEM, c, c + ITEM, c + 2 * ITEM, c + 3 * ITEM];
+  const scale = scrollY.interpolate({ inputRange: range, outputRange: [0.72, 0.8, 0.9, 1.12, 0.9, 0.8, 0.72], extrapolate: 'clamp' });
+  const opacity = scrollY.interpolate({ inputRange: range, outputRange: [0.12, 0.3, 0.6, 1, 0.6, 0.3, 0.12], extrapolate: 'clamp' });
+  const rotateX = scrollY.interpolate({ inputRange: range, outputRange: ['62deg', '44deg', '22deg', '0deg', '-22deg', '-44deg', '-62deg'], extrapolate: 'clamp' });
+  return (
+    <Pressable onPress={() => onPress(i)} style={styles.item} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.Text
+        style={{
+          color,
+          fontSize: size,
+          fontWeight: '700',
+          fontVariant: ['tabular-nums'],
+          opacity,
+          transform: [{ perspective: 600 }, { rotateX }, { scale }],
+        }}
+      >
+        {label}
+      </Animated.Text>
+    </Pressable>
+  );
+});
+
 const styles = StyleSheet.create({
+  bandUnit: { position: 'absolute', right: 28, textAlignVertical: 'center' },
   backdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     borderTopLeftRadius: 24,

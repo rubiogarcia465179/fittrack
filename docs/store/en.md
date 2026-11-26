@@ -12,44 +12,52 @@ FitTrack: Gym Workout
 ```
 Your workout, one tap away
 ```
-**Texto promocional** (159/170)
+**Texto promocional** (150/170)
 ```
-Today's plan in one tap, every set in two, and progress you can trust. Drawings and videos for every move. No account, no cloud: your data stays on your phone.
+Open the app and today's workout is ready, with weights based on your history. One set at a time. No account, no cloud: your data stays on your phone.
 ```
 **Palabras clave** (99/100)
 ```
 gym,workout,training,weights,lifting,strength,muscle,sets,reps,log,tracker,planner,exercise,routine
 ```
-**Descripción** (1495/4000)
+**Descripción** (1660/4000)
 ```
 FitTrack is a gym app that does the thinking for you, so you can focus on lifting.
 
-TODAY'S PLAN, DECIDED
-Open the app and it tells you what to train today: chest and arms, back, legs… One tap to start, one tap to change it. Choose your time, intensity, energy and goal, and FitTrack builds the session.
+TODAY'S WORKOUT, READY
+Open the app and today's workout is already built: what you haven't trained for the longest, with its exercises and weights. One button: Start workout. Want something else? Tap "Change" and pick what you train, your goal, time and equipment.
 
-EVERY SET IN TWO TAPS
-Only the current exercise is on screen. Pick reps and weight with a wheel, like the iPhone alarm, and the set is done. The rest timer starts by itself and alerts you even with the phone locked.
+WEIGHTS FROM YOUR HISTORY
+If you finished every rep last time, FitTrack moves you to the next weight that really exists (a 12 kg dumbbell to 14, a barbell in 2.5 kg steps). For moves you haven't done yet, it estimates from your real records. Starting from zero? A short test with the 5 classic lifts.
 
-PROGRESS YOU CAN TRUST
-When you completed every rep last time, FitTrack suggests 2.5 kg more, or you keep the weight with one tap. New personal records light up green at the moment you lift them. Personal records and estimated 1RM come only from sets you actually did.
+ONE SET AT A TIME
+Only what matters on screen: the exercise with its drawing, reps and kilos, how to load the bar, and one button, "Set done". Rest fills the screen, counts down and alerts you even with your phone locked. Machine taken? "Change" suggests a similar one without losing what you did.
 
-KNOW HOW TO DO IT
-205 real exercises, each with three plain steps, a line drawing of the start and end position for the classics, and a short video that plays right inside the app.
+EXHAUSTED?
+One tap and the workout starts light and builds up gradually.
 
-YOUR TRAINING DIARY
-Every session becomes a post with your sets, how it felt, your own photos and comments.
+SEE HOW IT'S DONE
+205 exercises, each with three simple steps, drawings and a short video that plays inside the app.
+
+YOUR HISTORY
+A calendar of the days you trained and every session with its sets, photos and comments. Import workouts done on the web without deleting anything, and delete any workout.
 
 PRIVATE BY DESIGN
-No account, no sign-up, no cloud, no ads, no tracking. Everything stays on your phone. Save a full backup to a file (Files, iCloud Drive or a folder) and restore it on a new phone in seconds.
+No account, no sign-up, no cloud, no ads, no tracking. Everything stays on your phone. A full backup to a file moves it to a new phone.
 
 IN YOUR LANGUAGE
-English, Spanish, Dutch and French, switch instantly.
+English, Spanish, Dutch and French.
 
-Credits: exercise database by wger.de (CC BY-SA). Exercise drawings by Everkinetic (CC BY-SA 3.0, modified). Videos from YouTube.
+Credits: exercise database from wger.de (CC BY-SA). Drawings by Everkinetic (CC BY-SA 3.0, modified). Videos from YouTube.
 ```
-**Novedades de esta versión**
+**Novedades de esta versión (1.1)**
 ```
-First version: today's plan, one-tap sets, drawings and videos for every exercise, training diary with photos, full backup to a file.
+FitTrack 1.1, simpler:
+• Open the app and today's workout is ready, with one button: Start workout.
+• Weights come from your history: finish all reps and it goes up.
+• New session screen: one set at a time, full-screen rest, and Change exercise without losing what you did.
+• "Exhausted": one tap and the workout starts light.
+• Import workouts done on the web without deleting your history, and delete any workout.
 ```
 **Capturas (6,9", 1320 × 2868)**: `docs/store/apple/en-1.png` … `en-5.png`
 
@@ -59,36 +67,39 @@ First version: today's plan, one-tap sets, drawings and videos for every exercis
 ```
 FitTrack: Gym Workout
 ```
-**Descripción breve** (77/80)
+**Descripción breve** (69/80)
 ```
-Gym workouts made simple: today's plan, every set in two taps, real progress.
+Today's workout, ready: one set at a time, weights from your history.
 ```
-**Descripción completa** (1495/4000)
+**Descripción completa** (1660/4000)
 ```
 FitTrack is a gym app that does the thinking for you, so you can focus on lifting.
 
-TODAY'S PLAN, DECIDED
-Open the app and it tells you what to train today: chest and arms, back, legs… One tap to start, one tap to change it. Choose your time, intensity, energy and goal, and FitTrack builds the session.
+TODAY'S WORKOUT, READY
+Open the app and today's workout is already built: what you haven't trained for the longest, with its exercises and weights. One button: Start workout. Want something else? Tap "Change" and pick what you train, your goal, time and equipment.
 
-EVERY SET IN TWO TAPS
-Only the current exercise is on screen. Pick reps and weight with a wheel, like the iPhone alarm, and the set is done. The rest timer starts by itself and alerts you even with the phone locked.
+WEIGHTS FROM YOUR HISTORY
+If you finished every rep last time, FitTrack moves you to the next weight that really exists (a 12 kg dumbbell to 14, a barbell in 2.5 kg steps). For moves you haven't done yet, it estimates from your real records. Starting from zero? A short test with the 5 classic lifts.
 
-PROGRESS YOU CAN TRUST
-When you completed every rep last time, FitTrack suggests 2.5 kg more, or you keep the weight with one tap. New personal records light up green at the moment you lift them. Personal records and estimated 1RM come only from sets you actually did.
+ONE SET AT A TIME
+Only what matters on screen: the exercise with its drawing, reps and kilos, how to load the bar, and one button, "Set done". Rest fills the screen, counts down and alerts you even with your phone locked. Machine taken? "Change" suggests a similar one without losing what you did.
 
-KNOW HOW TO DO IT
-205 real exercises, each with three plain steps, a line drawing of the start and end position for the classics, and a short video that plays right inside the app.
+EXHAUSTED?
+One tap and the workout starts light and builds up gradually.
 
-YOUR TRAINING DIARY
-Every session becomes a post with your sets, how it felt, your own photos and comments.
+SEE HOW IT'S DONE
+205 exercises, each with three simple steps, drawings and a short video that plays inside the app.
+
+YOUR HISTORY
+A calendar of the days you trained and every session with its sets, photos and comments. Import workouts done on the web without deleting anything, and delete any workout.
 
 PRIVATE BY DESIGN
-No account, no sign-up, no cloud, no ads, no tracking. Everything stays on your phone. Save a full backup to a file (Files, iCloud Drive or a folder) and restore it on a new phone in seconds.
+No account, no sign-up, no cloud, no ads, no tracking. Everything stays on your phone. A full backup to a file moves it to a new phone.
 
 IN YOUR LANGUAGE
-English, Spanish, Dutch and French, switch instantly.
+English, Spanish, Dutch and French.
 
-Credits: exercise database by wger.de (CC BY-SA). Exercise drawings by Everkinetic (CC BY-SA 3.0, modified). Videos from YouTube.
+Credits: exercise database from wger.de (CC BY-SA). Drawings by Everkinetic (CC BY-SA 3.0, modified). Videos from YouTube.
 ```
 **Capturas (1080 × 2160)**: `docs/store/google/en-1.png` … `en-5.png`
 **Gráfico destacado (1024 × 500)**: `docs/store/google/feature-graphic-en.png`

@@ -3,6 +3,12 @@
 import { Platform, Vibration } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
+/** "Clic" de selección, como la rueda del iPhone: un valor nuevo en la rueda. */
+export function tick() {
+  if (Platform.OS === 'web') return;
+  void Haptics.selectionAsync().catch(() => undefined);
+}
+
 /** Toque ligero: marcar una serie como hecha. */
 export function tapLight() {
   if (Platform.OS === 'web') {

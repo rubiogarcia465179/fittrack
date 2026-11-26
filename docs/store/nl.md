@@ -12,44 +12,52 @@ FitTrack: Gym Training
 ```
 Je training, één tik verder
 ```
-**Texto promocional** (167/170)
+**Texto promocional** (170/170)
 ```
-Het plan van vandaag in één tik, elke set in twee en echte vooruitgang. Tekeningen en video's bij elke oefening. Geen account, geen cloud: alles blijft op je telefoon.
+Open de app en je training van vandaag staat klaar, met gewichten op basis van je geschiedenis. Eén set tegelijk. Geen account, geen cloud: je data blijft op je telefoon.
 ```
 **Palabras clave** (98/100)
 ```
 sportschool,gym,training,fitness,gewichten,kracht,spieren,sets,herhalingen,schema,logboek,oefening
 ```
-**Descripción** (1582/4000)
+**Descripción** (1733/4000)
 ```
-FitTrack is een gym-app die voor je nadenkt, zodat jij je op het tillen kunt richten.
+FitTrack is een gym-app die voor je denkt, zodat jij je alleen op het tillen hoeft te richten.
 
-HET PLAN VAN VANDAAG, AL BESLIST
-Open de app en je ziet wat je vandaag traint: borst en armen, rug, benen… Eén tik om te beginnen, één om het te wijzigen. Kies tijd, intensiteit, energie en doel, en FitTrack maakt de training.
+JE TRAINING VAN VANDAAG, KLAAR
+Open de app en de training van vandaag staat al klaar: wat je het langst niet hebt getraind, met oefeningen en gewichten. Eén knop: Training starten. Liever iets anders? Tik op "Wisselen" en kies wat je traint, je doel, de tijd en het materiaal.
 
-ELKE SET IN TWEE TIKKEN
-Alleen de huidige oefening staat op het scherm. Kies herhalingen en gewicht met een wieltje, zoals de iPhone-wekker, en de set is klaar. De rusttimer start vanzelf en waarschuwt je ook als je telefoon vergrendeld is.
+GEWICHTEN UIT JE GESCHIEDENIS
+Heb je de vorige keer alle herhalingen gehaald, dan gaat FitTrack naar het volgende gewicht dat echt bestaat (dumbbell van 12 naar 14, stang per 2,5 kg). Voor wat je nog niet deed, schat het op basis van je echte records. Begin je bij nul? Een korte test met de 5 klassiekers.
 
-VOORUITGANG DIE KLOPT
-Heb je de vorige keer alle herhalingen gehaald, dan stelt FitTrack 2,5 kg meer voor, of je houdt het gewicht met één tik. Persoonlijke records worden groen op het moment dat je ze tilt. Records en geschatte 1RM komen alleen uit sets die je echt hebt gedaan.
+EÉN SET TEGELIJK
+Alleen wat telt op het scherm: de oefening met tekening, herhalingen en kilo's, hoe je de stang laadt en één knop, "Set klaar". De rust vult het scherm, telt af en waarschuwt je zelfs met een vergrendelde telefoon. Toestel bezet? "Wisselen" stelt een vergelijkbare voor zonder iets te verliezen.
 
-WETEN HOE HET MOET
-205 echte oefeningen, elk met drie eenvoudige stappen, een tekening van begin- en eindhouding bij de klassiekers en een korte video die in de app speelt.
+DOODMOE?
+Eén tik en de training begint licht en bouwt rustig op.
 
-JE TRAININGSDAGBOEK
-Elke training wordt een bericht met je sets, hoe het voelde, je eigen foto's en opmerkingen.
+ZIEN HOE HET MOET
+205 oefeningen, elk met drie eenvoudige stappen, tekeningen en een korte video in de app.
+
+JE GESCHIEDENIS
+Een kalender met je trainingsdagen en elke sessie met sets, foto's en opmerkingen. Importeer trainingen van de web zonder iets te wissen en verwijder elke training.
 
 PRIVÉ VAN NATURE
-Geen account, geen registratie, geen cloud, geen advertenties, geen tracking. Alles blijft op je telefoon. Bewaar een volledige back-up in een bestand (Bestanden, iCloud Drive of een map) en zet hem in seconden terug op een nieuwe telefoon.
+Geen account, geen registratie, geen cloud, geen advertenties, geen tracking. Alles blijft op je telefoon. Een volledige back-up in een bestand zet alles over naar een nieuwe telefoon.
 
 IN JOUW TAAL
-Nederlands, Engels, Spaans en Frans, direct te wisselen.
+Nederlands, Engels, Spaans en Frans.
 
 Credits: oefeningendatabase van wger.de (CC BY-SA). Tekeningen van Everkinetic (CC BY-SA 3.0, aangepast). Video's van YouTube.
 ```
-**Novedades de esta versión**
+**Novedades de esta versión (1.1)**
 ```
-Eerste versie: het plan van vandaag, sets in één tik, tekeningen en video's bij elke oefening, trainingsdagboek met foto's en volledige back-up.
+FitTrack 1.1, eenvoudiger:
+• Open de app en je training van vandaag staat klaar, met één knop: Training starten.
+• Gewichten komen uit je geschiedenis: alle herhalingen gehaald, dan omhoog.
+• Nieuw trainingsscherm: één set tegelijk, rust op volledig scherm en oefening wisselen zonder iets te verliezen.
+• "Doodmoe": één tik en de training begint licht.
+• Importeer trainingen van de web zonder je geschiedenis te wissen, en verwijder elke training.
 ```
 **Capturas (6,9", 1320 × 2868)**: `docs/store/apple/nl-1.png` … `nl-5.png`
 
@@ -59,34 +67,37 @@ Eerste versie: het plan van vandaag, sets in één tik, tekeningen en video's bi
 ```
 FitTrack: Gym Training
 ```
-**Descripción breve** (73/80)
+**Descripción breve** (76/80)
 ```
-Gym simpel: plan van vandaag, elke set in twee tikken, echte vooruitgang.
+Je training van vandaag, klaar: één set tegelijk, gewichten uit je historie.
 ```
-**Descripción completa** (1582/4000)
+**Descripción completa** (1733/4000)
 ```
-FitTrack is een gym-app die voor je nadenkt, zodat jij je op het tillen kunt richten.
+FitTrack is een gym-app die voor je denkt, zodat jij je alleen op het tillen hoeft te richten.
 
-HET PLAN VAN VANDAAG, AL BESLIST
-Open de app en je ziet wat je vandaag traint: borst en armen, rug, benen… Eén tik om te beginnen, één om het te wijzigen. Kies tijd, intensiteit, energie en doel, en FitTrack maakt de training.
+JE TRAINING VAN VANDAAG, KLAAR
+Open de app en de training van vandaag staat al klaar: wat je het langst niet hebt getraind, met oefeningen en gewichten. Eén knop: Training starten. Liever iets anders? Tik op "Wisselen" en kies wat je traint, je doel, de tijd en het materiaal.
 
-ELKE SET IN TWEE TIKKEN
-Alleen de huidige oefening staat op het scherm. Kies herhalingen en gewicht met een wieltje, zoals de iPhone-wekker, en de set is klaar. De rusttimer start vanzelf en waarschuwt je ook als je telefoon vergrendeld is.
+GEWICHTEN UIT JE GESCHIEDENIS
+Heb je de vorige keer alle herhalingen gehaald, dan gaat FitTrack naar het volgende gewicht dat echt bestaat (dumbbell van 12 naar 14, stang per 2,5 kg). Voor wat je nog niet deed, schat het op basis van je echte records. Begin je bij nul? Een korte test met de 5 klassiekers.
 
-VOORUITGANG DIE KLOPT
-Heb je de vorige keer alle herhalingen gehaald, dan stelt FitTrack 2,5 kg meer voor, of je houdt het gewicht met één tik. Persoonlijke records worden groen op het moment dat je ze tilt. Records en geschatte 1RM komen alleen uit sets die je echt hebt gedaan.
+EÉN SET TEGELIJK
+Alleen wat telt op het scherm: de oefening met tekening, herhalingen en kilo's, hoe je de stang laadt en één knop, "Set klaar". De rust vult het scherm, telt af en waarschuwt je zelfs met een vergrendelde telefoon. Toestel bezet? "Wisselen" stelt een vergelijkbare voor zonder iets te verliezen.
 
-WETEN HOE HET MOET
-205 echte oefeningen, elk met drie eenvoudige stappen, een tekening van begin- en eindhouding bij de klassiekers en een korte video die in de app speelt.
+DOODMOE?
+Eén tik en de training begint licht en bouwt rustig op.
 
-JE TRAININGSDAGBOEK
-Elke training wordt een bericht met je sets, hoe het voelde, je eigen foto's en opmerkingen.
+ZIEN HOE HET MOET
+205 oefeningen, elk met drie eenvoudige stappen, tekeningen en een korte video in de app.
+
+JE GESCHIEDENIS
+Een kalender met je trainingsdagen en elke sessie met sets, foto's en opmerkingen. Importeer trainingen van de web zonder iets te wissen en verwijder elke training.
 
 PRIVÉ VAN NATURE
-Geen account, geen registratie, geen cloud, geen advertenties, geen tracking. Alles blijft op je telefoon. Bewaar een volledige back-up in een bestand (Bestanden, iCloud Drive of een map) en zet hem in seconden terug op een nieuwe telefoon.
+Geen account, geen registratie, geen cloud, geen advertenties, geen tracking. Alles blijft op je telefoon. Een volledige back-up in een bestand zet alles over naar een nieuwe telefoon.
 
 IN JOUW TAAL
-Nederlands, Engels, Spaans en Frans, direct te wisselen.
+Nederlands, Engels, Spaans en Frans.
 
 Credits: oefeningendatabase van wger.de (CC BY-SA). Tekeningen van Everkinetic (CC BY-SA 3.0, aangepast). Video's van YouTube.
 ```

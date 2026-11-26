@@ -31,7 +31,13 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
 - `ios.privacyManifests` añadido a `app/app.json`. `npx expo config` OK (9 entradas del manifiesto), `npx expo export --platform ios` OK, `npx tsc --noEmit` 0 errores, `node tests/run.js` 221/221.
 - Falta (usuario): App Store Connect, `appleId`/`ascAppId`, Netlify, build EAS y prueba en iPhone.
 
-## Última verificación (2026-11-26, WSL, R-191)
+## Última verificación (2026-11-26, WSL, R-192…R-194, versión 1.1.0)
+
+- tsc **0** · tests **230/230** · export app y web OK · capturas app 01–29
+  **errors none** · vídeo 344 fotogramas · web 3 anchos **errors none** ·
+  capturas de tienda 2 tamaños × 4 idiomas **errors none** · **Jobs: SÍ**.
+
+## Verificación anterior (2026-11-26, WSL, R-191)
 
 - tsc **0** · tests **230/230** · export app y web OK · capturas app 01–27
   **errors none** (revisadas) · vídeo 327 fotogramas · web 393/834/1440
@@ -135,6 +141,18 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
   aviso del descanso con el móvil bloqueado (necesita build de desarrollo).
 
 ## Log
+- 2026-11-26 (6) — **R-192…R-194 (1.1.0).** Perfil: fuera "Objetivo" (duplicado
+  con Inicio), tarjetas como la web. Inicio: "Hoy toca" sin nivel, filas
+  "4 × 10 · 55 kg", "Otro entreno" como enlace; `success()` al terminar.
+  Rueda (`PickerSheet`): `Animated.FlatList` con `Animated.event` nativo, filas
+  `memo` con escala/opacidad/rotateX interpoladas, unidad fija, `tick()`
+  (selectionAsync) por valor, `decelerationRate` normal en iOS; sin
+  `initialScrollIndex` (contentOffset + scrollToOffset). Sonda en Chrome:
+  +3 filas → +132 px exactos (el salto a 0 solo con smooth-scroll + scroll-snap
+  de Chrome sin cabeza). Tienda: `app.json` 1.1.0, ficha 1.1 en 4 idiomas,
+  capturas nuevas (titulares "Tu entreno de hoy, listo", "Una serie cada vez",
+  "Tu historial decide tus pesos"). Jobs: **SÍ** — 1:10 2:10 3:10 4:10 5:9
+  6:9 7:9 8:10 9:9 (lo que queda: dispositivo real, dibujos de Fase 13).
 - 2026-11-26 (5) — **R-191: sugerencias Jobs + hacia el 10.** Historial:
   tarjeta de la web y "Eliminar" en píldora. Inicio de la app con historial:
   el entreno de hoy se crea solo al abrir (`folded`), "Hoy toca" + por qué +

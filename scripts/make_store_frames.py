@@ -8,10 +8,10 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 CAP = {
- 1: {'en': "Today's workout, decided.", 'es': 'El entreno de hoy, decidido.', 'nl': 'Je training van vandaag, al beslist.', 'fr': 'Ta séance du jour, déjà décidée.'},
- 2: {'en': 'Every set in two taps.', 'es': 'Cada serie en dos toques.', 'nl': 'Elke set in twee tikken.', 'fr': 'Chaque série en deux touches.'},
+ 1: {'en': "Today's workout, ready.", 'es': 'Tu entreno de hoy, listo.', 'nl': 'Je training van vandaag, klaar.', 'fr': 'Ta séance du jour, prête.'},
+ 2: {'en': 'One set at a time.', 'es': 'Una serie cada vez.', 'nl': 'Eén set tegelijk.', 'fr': 'Une série à la fois.'},
  3: {'en': "See exactly how it's done.", 'es': 'Mira exactamente cómo se hace.', 'nl': 'Zie precies hoe het moet.', 'fr': 'Vois exactement comment faire.'},
- 4: {'en': 'Your training diary.', 'es': 'Tu diario de entreno.', 'nl': 'Je trainingsdagboek.', 'fr': "Ton carnet d'entraînement."},
+ 4: {'en': 'Your history sets your weights.', 'es': 'Tu historial decide tus pesos.', 'nl': 'Je historie bepaalt je gewichten.', 'fr': 'Ton historique fixe tes charges.'},
  5: {'en': 'No account. No cloud. Yours.', 'es': 'Sin cuenta. Sin nube. Tuyo.', 'nl': 'Geen account. Geen cloud. Van jou.', 'fr': 'Sans compte. Sans cloud. À toi.'},
 }
 TAG = {'en': 'Your gym workout, simple.', 'es': 'Tu entreno de gym, simple.', 'nl': 'Je gymtraining, simpel.', 'fr': 'Ta séance de muscu, simple.'}

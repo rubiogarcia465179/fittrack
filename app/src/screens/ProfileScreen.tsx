@@ -195,7 +195,8 @@ export default function ProfileScreen({
     }
   };
 
-  const card = { backgroundColor: p.card, borderColor: p.cardBorder, ...SHADOW.card };
+  // Misma tarjeta que la web (R-192): borde de 1 px, sin sombra.
+  const card = { backgroundColor: p.card, borderColor: p.border };
   const year = new Date().getFullYear();
 
   return (
@@ -296,9 +297,7 @@ export default function ProfileScreen({
         <Field label={t('profile_level')}>
           <Seg options={LEVELS} value={profile?.experience} labelOf={(e) => t(`exp_${e}`)} onPick={(e) => update({ experience: e })} />
         </Field>
-        <Field label={t('profile_goal')}>
-          <Seg options={GOALS} value={profile?.goal} labelOf={(g) => t(`goal_${g}`)} onPick={(g) => update({ goal: g })} />
-        </Field>
+        {/* Sin "Objetivo": se elige en Inicio, cada día (Jobs, R-192: una sola vez cada cosa). */}
       </View>
 
       {/* ---- 3b. Apariencia: Noche / Día y foto de Inicio ---- */}

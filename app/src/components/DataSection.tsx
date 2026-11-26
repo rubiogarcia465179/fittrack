@@ -104,7 +104,7 @@ export function DataSection({ t, onBackup, onRestore, lng, onClear, onDone, chil
 
   return (
     <View>
-      <View style={[styles.card, { borderRadius: RADII.tile, backgroundColor: p.card, borderColor: p.cardBorder, ...SHADOW.card }]}>
+      <View style={[styles.card, { borderRadius: 20, backgroundColor: p.card, borderColor: p.border }]}>
         {children ? <View>{children}</View> : null}
         {/* Mismo sistema de etiquetas que el resto de Perfil (CUERPO · SOBRE TI…). */}
         <View style={children ? [styles.split, { borderTopColor: p.border }] : null}>

@@ -568,7 +568,7 @@ function Planner({ host }: { host?: PlannerHost }) {
       <Text style={[styles.resultMeta, { color: p.secondary }]}>
         {(wide
           ? [tired ? t('web_today_tired') : null, level ? t(`level_${level}`) : null, sameScheme]
-          : [goals.map((g) => t(`goal_${g}`)).join(' + '), tired ? t('web_today_tired') : null, level ? t(`level_${level}`) : null, durLabel(plan.estimated_duration_min || duration), t(`web_eq_${mode}`), sameScheme]
+          : [goals.map((g) => t(`goal_${g}`)).join(' + '), folded ? null : tired ? t('web_today_tired') : null, folded ? null : level ? t(`level_${level}`) : null, durLabel(plan.estimated_duration_min || duration), t(`web_eq_${mode}`), sameScheme]
         ).filter(Boolean).join(' · ')}
       </Text>
       {folded ? (
@@ -586,7 +586,8 @@ function Planner({ host }: { host?: PlannerHost }) {
         const cardio = e.muscle_group === 'cardio';
         // Peso recomendado (desde la banca); en mancuernas, por mano.
         const kg = x.recommended_weight_kg > 0 ? (perHand(e) ? t('web_kg_hand', { kg: fmtKg(x.recommended_weight_kg, lang) }) : `${fmtKg(x.recommended_weight_kg, lang)}\u00a0kg`) : null;
-        const line = cardio ? `${cardioMin} min` : [sameScheme ? null : `${x.sets} × ${x.reps} · ${t('web_rest', { s: x.rest_sec })}`, kg].filter(Boolean).join(' · ');
+        // App: series y peso en una línea (el descanso lo cuenta la sesión).
+        const line = cardio ? `${cardioMin} min` : [sameScheme ? null : host ? `${x.sets} × ${x.reps}` : `${x.sets} × ${x.reps} · ${t('web_rest', { s: x.rest_sec })}`, kg].filter(Boolean).join(' · ');
         return (
           <Pressable
             key={x.exercise_id}
@@ -631,9 +632,10 @@ function Planner({ host }: { host?: PlannerHost }) {
       <Pressable
         accessibilityRole="button"
         onPress={() => create(plan.exercises.map((x) => x.exercise_id))}
-        style={({ pressed }) => [styles.secondary, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
+        // App: "Otro entreno" discreto (un enlace); la única acción llena es "Empezar entreno".
+        style={({ pressed }) => [host ? styles.histLink : styles.secondary, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
       >
-        <Text style={[styles.secondaryText, { color: p.text }]}>{t('web_again')}</Text>
+        <Text style={[host ? styles.histText : styles.secondaryText, { color: host ? p.secondary : p.text }]}>{t('web_again')}</Text>
       </Pressable>
       {/* Seguir la sesión de verdad: tiempo, series hechas y descansos (R-152). */}
       {stickyStart ? null : (

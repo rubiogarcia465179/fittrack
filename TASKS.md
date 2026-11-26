@@ -443,7 +443,10 @@ Sin contar dibujos (R-151) ni la prueba en iPhone (decisión del usuario). Nota:
 - [x] Historial: importar de la web sin borrar (sin duplicados) y eliminar un entreno.
 - [x] Tests 229/229, tsc 0, export app y web, capturas 01–27 + vídeo, capturas web 3 anchos (0 errores). Jobs: SÍ (v2.0).
 - [x] Sugerencias Jobs aplicadas (R-191): tarjetas del Historial como la web (borde, radio 20, sin sombra; "Eliminar" en píldora de 44 pt); primer arranque con "Establecer marcas" junto al consejo; con historial, Inicio abre con el entreno de hoy YA creado ("Hoy toca", por qué, Cansadísimo, ejercicios con pesos) y "Empezar entreno" fijo abajo; "Cambiar" abre las preguntas de la web. Sin cabecera de marca ni créditos en Inicio de la app (créditos en Perfil). Peso corporal bien clasificado (tijeras, sentadillas hindúes, pistol…: sin kg; también en la web). Tests 230/230. Jobs: SÍ.
-- [ ] Hacia el 10 (Jobs): pasada "refine" de Perfil (6 tarjetas densas); quitar el nivel ("Intermedio") de la línea de Hoy toca si no aporta; ⛔ probar en iPhone real (usuario).
+- [x] Hacia el 10 (R-192): Perfil sin "Objetivo" (se elige en Inicio) y con la tarjeta de la web; "Hoy toca" sin nivel; filas "4 × 10 · 55 kg" (el descanso lo cuenta la sesión); "Otro entreno" como enlace; háptico de éxito al terminar.
+- [x] R-193 rueda fluida: `PickerSheet` con `Animated.FlatList` + `Animated.event` nativo (escala, opacidad y giro 3D por fila sin re-render), filas memo, unidad fija, "clic" háptico por valor, inercia natural en iOS. Capturas 28–29.
+- [x] Versión **1.1.0** (`app.json`) + ficha de tienda 1.1 en 4 idiomas (`listing.json`, `docs/store/*.md`: promo, descripción, novedades, descripción breve) + capturas de tienda nuevas (Apple y Google).
+- [ ] ⛔ Usuario: probar 1.1 en iPhone (TestFlight), sobre todo la fluidez de la rueda y los hápticos; subir la versión en App Store Connect con el texto de "Novedades".
 - [ ] Probar en iPhone real (usuario).
 
 

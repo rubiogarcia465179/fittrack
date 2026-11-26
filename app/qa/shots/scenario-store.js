@@ -24,26 +24,24 @@ module.exports = async ({ load, shot, tap, tapLabel, scrollBy, sleep, evaluate, 
     const t = B(l);
     const seed = { ...base, 'fittrack.lang': l, 'fittrack.data.v1': profileFor(l) };
     const n = async (k) => shot(`store-${w}-${l}-${k}`);
-    // 1 Inicio: "Hoy toca", marcas, calendario
+    // 1 Inicio (1.1): el entreno de hoy ya listo, con pesos del historial
     await load(seed);
     if (!w) w = await evaluate('innerWidth');
-    await sleep(500);
+    await sleep(900);
     await n(1);
-    // 2 Sesión en curso: solo el ejercicio actual, con su dibujo
-    await load({ ...seed, 'fittrack.active.v1': ACTIVE });
-    await tapLabel(t.nav_session);
-    await sleep(500);
+    // 2 La sesión: una serie cada vez, con su dibujo y cómo cargar la barra
+    await tap(t.web_start);
+    await sleep(700);
     await n(2);
-    // 3 ¿Cómo se hace?: dibujo real + pasos + vídeo
-    await load(seed);
-    await tap(t.nav_exercises);
-    await tap(t.group_chest);
-    await tap(exName('incline_bench_press', l));
-    await sleep(600);
+    // 3 ¿Cómo se hace?: dibujo real + pasos + vídeo, desde la propia serie
+    await tap(t.howto_button);
+    await sleep(800);
     await n(3);
-    // 4 Diario: sesiones con foto, series y comentarios
+    // 4 Tu historial: calendario + filas (importar de la web)
     await load(seed);
-    await tap(t.hist_title);
+    await sleep(700);
+    // El calendario arriba del todo (sin texto cortado por encima).
+    await evaluate(`(() => { const el = [...document.querySelectorAll('div')].reverse().find((e) => /^\\S+ \\d{4}$/.test((e.innerText || '').trim())); if (!el) return false; el.scrollIntoView({ block: 'start' }); const s = [...document.querySelectorAll('div')].find((d) => d.scrollHeight > d.clientHeight + 50 && getComputedStyle(d).overflowY !== 'visible'); if (s) s.scrollTop -= 36; return true; })()`);
     await sleep(500);
     await n(4);
     // 5 Perfil: tus datos, copia de seguridad (al final)

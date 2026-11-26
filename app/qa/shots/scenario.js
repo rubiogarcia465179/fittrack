@@ -3,7 +3,7 @@
 // R-190: Inicio = la pantalla de la web + calendario; la sesión es la de la
 // web (pantalla completa, sin barra). 2 pestañas (Inicio · Perfil), solo
 // iconos → se tocan por aria-label (tapLabel).
-module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, base, DATA, iso }) => {
+module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, evaluate, base, DATA, iso }) => {
   const profile = { ...DATA, profile: { ...DATA.profile, sex: 'male', birth_year: 1992, goal: 'build_muscle' } };
   // Sesión en curso con el formato de la web (una serie hecha, sin descanso).
   const now = Date.now();
@@ -143,6 +143,14 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   await load({ ...base, 'fittrack.data.v1': profile });
   await tapLabel('Perfil');
   await shot('24-profile');
+  // 28–29 Rueda de números (R-193): fluida, unidad fija, valor en el botón
+  await tap('+ Registrar');
+  await sleep(700);
+  await shot('28-wheel');
+  // Tres filas hacia abajo dentro de la rueda (el contenedor que se desplaza).
+  await evaluate(`(() => { const el = [...document.querySelectorAll('div')].find((d) => d.scrollHeight > d.clientHeight + 40 && Math.abs(d.clientHeight - 220) < 30); if (el) el.scrollTop = el.scrollTop + 132; return !!el; })()`);
+  await sleep(900);
+  await shot('29-wheel-scrolled');
   await load({ ...base, 'fittrack.data.v1': profile });
   await scrollBy(2400);
   await tap('Ejercicios');

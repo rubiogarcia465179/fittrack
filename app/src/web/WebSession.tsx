@@ -16,7 +16,7 @@ import { useTheme } from '../theme-context';
 import type { Lang } from '../i18n';
 import type { Exercise } from '../data';
 import { exName } from '../lib/names';
-import { primeWebAlerts, restDone } from '../lib/haptics';
+import { primeWebAlerts, restDone, success } from '../lib/haptics';
 import { ExerciseThumb } from '../components/ExerciseThumb';
 import { ExerciseHowTo } from '../components/ExerciseHowTo';
 import { LoadLine } from '../components/LoadLine';
@@ -171,6 +171,7 @@ export function WebSession({
   useEffect(() => {
     if (!s.finished) return;
     if (onFinished) {
+      success(); // App: un toque de éxito al terminar (en la web no hace nada)
       void Promise.resolve(onFinished(s)).then((n) => setStreak(n || 0));
       return;
     }
