@@ -148,6 +148,7 @@ revisión**. Al aprobarla, "Publicar".
 
 ## Antes de enviar
 
+- [x] Manifiesto de privacidad iOS (`ios.privacyManifests` en `app.json`: sin rastreo, sin datos recogidos, motivos de las API "required reason"). Comprobado 2026-11-26: `expo config` OK, `expo export --platform ios` OK, tsc 0, tests 221/221.
 - [ ] Prueba en iPhone real (R-128): copia/restauración, aviso del descanso
       bloqueado, vídeo, diario. Lo que falle, se arregla antes de subir.
 - [ ] La web publicada (Netlify) para que las URLs de privacidad y soporte

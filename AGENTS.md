@@ -348,3 +348,12 @@ se propone como ⛔ en TASKS. Detalle en `.claude/skills/stevejobs/SKILL.md`.
   `data/exercises/names-display.json` y ejecuta `node scripts/merge_exercise_names.js`
   (falla si falta un id). No cambies `name_en`: lo usan `movementKey`,
   `isBodyweightExercise` y los filtros de la web.
+
+## App = web (R-190, 2026-11-26)
+- Inicio de la app = `AppPlanner` (`app/src/web/WebPlanner.tsx` con `host`);
+  la sesión de la app = `WebSession` (`onState`, `onFinished`, `noExtra`). Un
+  cambio en la sesión de la web cambia la app: revisa las dos capturas.
+- Sesión en curso: `fittrack.wsactive.v1` (`{ ws, kind, id }`).
+- Capturas desde WSL: `node.exe` de Windows con rutas `\\wsl.localhost\Ubuntu-24.04\...`
+  (ver `docs/screenshots/README.md`).
+

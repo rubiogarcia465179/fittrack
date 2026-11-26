@@ -234,23 +234,39 @@ export interface ExerciseRow {
  * Búsqueda + filtros sobre la base de ejercicios.
  * q: texto (nombre EN/NL, alias, grupo); group/equipment: 'all' o valor.
  */
+/** Minúsculas sin tildes ("Elevación" → "elevacion") para buscar en cualquier idioma. */
+export function foldText(s: string): string {
+  return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/**
+ * Busca por nombre en los 4 idiomas (NL/ES/EN/FR) + alias, sin tildes y por
+ * palabras ("press banca" encuentra "Press de banca"). Primero los que
+ * EMPIEZAN por lo buscado en algún idioma.
+ */
 export function searchExercises<T extends ExerciseRow>(
   exercises: T[] | null | undefined,
   q: string,
   group = 'all',
   equipment = 'all',
 ): T[] {
-  const needle = (q || '').toLowerCase().trim();
-  return (exercises || []).filter((e) => {
-    if (group !== 'all' && e.muscle_group !== group) return false;
-    if (equipment !== 'all' && e.equipment !== equipment) return false;
-    if (!needle) return true;
-    const hay = [
-      e.name_en, e.name_nl, e.name_es, e.name_fr, e.display_en, e.display_nl, e.muscle_group, e.equipment,
-      ...(e.aliases || []),
-    ].join(' ').toLowerCase();
-    return hay.includes(needle);
-  });
+  const words = foldText(q).split(' ').filter(Boolean);
+  const head = words.join(' ');
+  const hits: { e: T; starts: boolean }[] = [];
+  for (const e of exercises || []) {
+    if (group !== 'all' && e.muscle_group !== group) continue;
+    if (equipment !== 'all' && e.equipment !== equipment) continue;
+    if (!words.length) {
+      hits.push({ e, starts: false });
+      continue;
+    }
+    const names = [e.name_en, e.name_nl, e.name_es, e.name_fr, e.display_en, e.display_nl, ...(e.aliases || [])].filter(Boolean).map((x) => foldText(String(x)));
+    const hay = [...names, e.muscle_group, e.equipment].join(' ');
+    if (!words.every((w) => hay.includes(w))) continue;
+    hits.push({ e, starts: names.some((n) => n.startsWith(head)) });
+  }
+  // Orden estable: los que empiezan por lo buscado, luego el resto (orden original).
+  return [...hits.filter((h) => h.starts), ...hits.filter((h) => !h.starts)].map((h) => h.e);
 }
 
 /** Normaliza/valida una sesión antes de guardarla. */

@@ -4,6 +4,8 @@
  *   (respirar, beber, qué comer antes y después).
  * - Si toca OTRO ejercicio: su vista previa (dibujo en movimiento, nombre,
  *   series, cómo cargar el peso y "¿Cómo se hace?") para ir preparándolo.
+ *   "Cambiar" abre la hoja de cambiar para ESE ejercicio sin parar la cuenta
+ *   atrás (R-188).
  * Lo usan la sesión de la web y la de la app.
  */
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -16,6 +18,7 @@ export function RestPreview({
   next,
   tip,
   onHowTo,
+  onChange,
   compact = false,
 }: {
   /** Otro ejercicio a continuación (null = sigue el mismo → consejo). */
@@ -23,6 +26,8 @@ export function RestPreview({
   /** Índice del consejo (1..TIP_COUNT). */
   tip: number;
   onHowTo: (id: string) => void;
+  /** R-188: cambiar el siguiente ejercicio durante el descanso (el contador sigue). */
+  onChange?: () => void;
   /** App: dentro de la barra inferior, en fila y más pequeño. */
   compact?: boolean;
 }) {
@@ -37,6 +42,28 @@ export function RestPreview({
     );
   }
   const art = compact ? 64 : 140;
+  // App (compacto): los botones van en una fila a todo el ancho, debajo.
+  const buttons = (
+    <View style={[styles.btns, compact && styles.btnsCompact]}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => onHowTo(next.id)}
+        style={({ pressed }) => [styles.howto, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Text style={[styles.howtoText, { color: p.text }]}>{t('howto_button')}</Text>
+      </Pressable>
+      {onChange ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('chg_button')}: ${next.name}`}
+          onPress={onChange}
+          style={({ pressed }) => [styles.howto, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.howtoText, { color: p.text }]}>{t('chg_button')}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
   return (
     <View style={[styles.card, compact && styles.cardCompact, { borderColor: p.border }]}>
       <Text style={[styles.tipLabel, { color: p.secondary }, compact && { marginBottom: 6 }]}>{t('ws_up_next')}</Text>
@@ -53,15 +80,10 @@ export function RestPreview({
           <Text style={[styles.name, compact && { fontSize: 16, textAlign: 'left' }, { color: p.text }]} numberOfLines={2}>{next.name}</Text>
           <Text style={[styles.line, { color: p.secondary }, compact && { textAlign: 'left' }]}>{next.line}</Text>
           {!compact ? <LoadLine equipment={next.equipment} kg={next.kg} name_en={next.name_en} /> : null}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onHowTo(next.id)}
-            style={({ pressed }) => [styles.howto, compact && { alignSelf: 'flex-start', marginTop: 4 }, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Text style={[styles.howtoText, { color: p.text }]}>{t('howto_button')}</Text>
-          </Pressable>
+          {compact ? null : buttons}
         </View>
       </View>
+      {compact ? buttons : null}
     </View>
   );
 }
@@ -76,6 +98,8 @@ const styles = StyleSheet.create({
   col: { alignItems: 'center' },
   rowCompact: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   art: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  btns: { flexDirection: 'row', gap: 8, justifyContent: 'center', flexWrap: 'wrap' },
+  btnsCompact: { justifyContent: 'flex-start', marginTop: 6 },
   name: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, textAlign: 'center' },
   line: { fontSize: 15, textAlign: 'center', fontVariant: ['tabular-nums'] },
   howto: { marginTop: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

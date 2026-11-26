@@ -4,7 +4,7 @@
 const path = require('path');
 const I18N = Object.fromEntries(['es', 'nl', 'fr'].map((l) => [l, require(path.join(__dirname, '../../src/i18n-data', l + '.json'))]));
 const CREATE = Object.fromEntries(Object.entries(I18N).map(([l, j]) => [l, j.web_create]));
-module.exports = async ({ load, shot, tap, tapLabel, sleep, evaluate }) => {
+module.exports = async ({ load, shot, tap, tapLabel, typeText, sleep, evaluate }) => {
   const hasText = (t) => evaluate(`document.body.innerText.toLowerCase().includes(${JSON.stringify(t.toLowerCase())})`);
   await load({});
   const w = await evaluate('innerWidth');
@@ -52,6 +52,10 @@ module.exports = async ({ load, shot, tap, tapLabel, sleep, evaluate }) => {
   await tap('Change');
   await sleep(800);
   await shot(n('6-cambiar'));
+  // R-185: buscar por nombre (cualquier idioma) y ver si sirve.
+  await typeText('Search by name', 'squat');
+  await sleep(500);
+  await shot(n('6-cambiar-buscar'));
   await tap('Close');
   await sleep(400);
   await tap('Set done');
@@ -69,6 +73,12 @@ module.exports = async ({ load, shot, tap, tapLabel, sleep, evaluate }) => {
     await sleep(300);
   }
   await shot(n('6-descanso-siguiente'));
+  // R-188: cambiar el siguiente durante el descanso (el contador sigue).
+  await tapLabel('Change: ');
+  await sleep(1500);
+  await shot(n('6-descanso-cambiar'));
+  await tap('Close');
+  await sleep(300);
   await tapLabel('Skip rest');
   await sleep(300);
   await tapLabel('End workout?');

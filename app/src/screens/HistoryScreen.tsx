@@ -24,6 +24,7 @@ import { EmptyMarkGlyph } from '../components/TabIcon';
 import { plural } from '../lib/plural';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ExerciseGlyph, fmtDate } from './SessionScreen';
+import { ImportWebSheet } from '../components/ImportWebSheet';
 
 /** Series iguales seguidas → una línea: "4 × 8 · 50 kg". */
 type SetLite = { reps: number; weight_kg: number; duration_min?: number; distance_km?: number; intensity?: string };
@@ -45,6 +46,7 @@ export default function HistoryScreen({
   onUpdated,
   onOpenExercise,
   onStartSession,
+  onImported,
   focusDate,
   onClearFocus,
 }: {
@@ -55,6 +57,8 @@ export default function HistoryScreen({
   onUpdated?: (s: Session) => void;
   onOpenExercise: (id: string) => void;
   onStartSession: () => void;
+  /** R-190: entrenos de la web añadidos (sin borrar nada). */
+  onImported?: (added: Session[]) => void;
   /** Abierto desde un día del calendario: solo las sesiones de ese día. */
   focusDate?: string | null;
   onClearFocus?: () => void;
@@ -72,6 +76,7 @@ export default function HistoryScreen({
     exName(e, lang);
 
   const confirmDelete = (s: Session) => setToDelete(s);
+  const [importing, setImporting] = useState(false);
 
   // ---- Fase 15 (InstaGym): fotos y comentarios de cada sesión ----
   const [photos, setPhotos] = useState<Record<string, string>>({});
@@ -137,6 +142,16 @@ export default function HistoryScreen({
           </Pressable>
       ) : null}
       </View>
+      {/* R-190: traer los entrenos hechos con la web (se añaden; no se borra nada). */}
+      {!focusDate && onImported ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setImporting(true)}
+          style={({ pressed }) => [styles.importBtn, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.importText, { color: p.text }]}>{t('imp_button')}</Text>
+        </Pressable>
+      ) : null}
 
       {list.length === 0 ? (
         <View style={[styles.emptyCard, { backgroundColor: p.card, borderColor: p.cardBorder, ...SHADOW.card }]}>
@@ -347,11 +362,16 @@ export default function HistoryScreen({
           onCancel={() => setToDelete(null)}
         />
       ) : null}
+      {importing && onImported ? (
+        <ImportWebSheet exercises={exercises} onImported={onImported} onClose={() => setImporting(false)} />
+      ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  importBtn: { minHeight: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 16, paddingHorizontal: 16 },
+  importText: { fontSize: 15, fontWeight: '700' },
   focusRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   focusAll: { minHeight: 44, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, justifyContent: 'center' },
   focusAllText: { fontSize: 14, fontWeight: '600' },

@@ -112,6 +112,14 @@ async function tapLabel(label, { nth = 0 } = {}) {
   for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
   await sleep(450);
 }
+/** Escribe texto en el campo con ese aria-label (R-185: buscador de "Cambiar"). */
+async function typeText(label, text) {
+  await evaluate(`[...document.querySelectorAll('[aria-label]')].find((x) => (x.getAttribute('aria-label') || '').startsWith(${JSON.stringify(label)}))?.scrollIntoView({ block: 'center' })`);
+  await sleep(300);
+  await tapLabel(label);
+  await send('Input.insertText', { text });
+  await sleep(500);
+}
 /** Arrastre real (ratón) desde el centro del elemento con ese aria-label:
  *  sirve para girar el cuerpo 3D (dx = girar, dy = inclinar). */
 async function drag(label, dx, dy = 0, steps = 14) {
@@ -174,7 +182,7 @@ async function load(storage) {
   const DEMO_PHOTO = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, '../../assets/session-hero.jpg')).toString('base64');
   const base = { 'fittrack.lang': 'es', 'fittrack.photo.demo1': DEMO_PHOTO };
   const scenario = require(SCENARIO_FILE ? path.resolve(SCENARIO_FILE) : process.env.SCENARIO || path.join(__dirname, 'scenario.js'));
-  await scenario({ load, shot, tap, tapLabel, drag, scrollBy, evaluate, sleep, base, DATA, ACTIVE, iso });
+  await scenario({ load, shot, tap, tapLabel, typeText, drag, scrollBy, evaluate, sleep, base, DATA, ACTIVE, iso });
 
   if (FRAMES) await send('Page.stopScreencast');
   console.log('errors', errors.length ? errors : 'none');

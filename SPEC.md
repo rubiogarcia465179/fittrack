@@ -43,6 +43,22 @@ y el orden de trabajo en `TASKS.md`; las reglas de trabajo en `CLAUDE.md` y
 
 ## 2. Pantallas (app Expo)
 
+> **R-190 (2026-11-26, manda sobre lo de abajo):** la app copia la web.
+> **2 pestañas** (Inicio · Perfil). **Inicio** = la pantalla de la web
+> (`WebPlanner` en modo app: qué entrenas — con lo que toca hoy según el
+> historial ya marcado y una frase que lo dice —, objetivo, duración, material,
+> Cansadísimo → "Crear entreno" → lista → "Empezar entreno"), **sin** la
+> pregunta de la banca: los pesos salen del historial (progresión +2,5 kg si
+> completaste las reps; para lo no hecho, una estimación desde tus marcas
+> reales; nivel igual). Debajo: calendario (con el primer entreno), filas
+> Historial · Ejercicios · Establecer marcas. **La sesión es la de la web**
+> (`WebSession`, mismo componente) a pantalla completa, sin barra; se guarda en
+> el historial al terminar (sin WhatsApp) y sobrevive a cerrar la app. El test
+> de marcas usa la misma pantalla. **Historial**: "Importar de la web" (pegar
+> WhatsApp/JSON; se añade, nunca se borra, sin duplicados) y "Eliminar" por
+> entreno con confirmación. Perfil sin cambios. La pantalla de sesión vieja
+> (`SessionScreen`) ya no se usa en la app (queda por sus utilidades).
+
 Barra inferior estilo X: ancho completo, negra, línea fina arriba, **solo
 iconos** (nombre en accesibilidad). **3 pestañas**:
 

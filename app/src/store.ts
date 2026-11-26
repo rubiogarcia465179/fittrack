@@ -13,6 +13,7 @@ import type { Goal } from './lib/types';
 import { currentExerciseId } from './lib/merged-ids';
 import { deletePhotos, deleteAllPhotos, exportPhotos, importPhotos } from './lib/sessionPhotos';
 import { loadHomePhoto, saveHomePhoto } from './lib/homePhoto';
+import { newImports } from './lib/appSession';
 
 /** Ejercicios fusionados (R-119): el historial y las marcas apuntan al que queda. */
 function remapSessions(list: Session[]): Session[] {
@@ -249,6 +250,25 @@ export const store = {
     const d = await read();
     d.sessions.push(s);
     await write(d);
+  },
+  /** Guarda o sustituye (mismo id) una sesión: la "Extra mile" vuelve a terminarla. */
+  async putSession(s: Session): Promise<void> {
+    const d = await read();
+    const i = d.sessions.findIndex((x) => x.id === s.id);
+    if (i >= 0) d.sessions[i] = s;
+    else d.sessions.push(s);
+    await write(d);
+  },
+  /** R-190: añade entrenos importados de la web SIN borrar nada; los que ya
+   *  estaban (misma fecha y lo mismo hecho) se saltan. Devuelve los añadidos. */
+  async importSessions(list: Session[]): Promise<Session[]> {
+    const d = await read();
+    const add = newImports(d.sessions, list);
+    if (add.length) {
+      d.sessions.push(...add);
+      await write(d);
+    }
+    return add;
   },
   async deleteSession(id: string): Promise<void> {
     const d = await read();

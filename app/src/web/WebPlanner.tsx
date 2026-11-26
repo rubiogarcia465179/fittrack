@@ -17,13 +17,18 @@ import { ThemeProvider, useTheme } from '../theme-context';
 import { LANGS, setLanguage, type Lang } from '../i18n';
 import { loadFonts } from '../lib/fonts';
 import { loadExercises, type Exercise } from '../data';
-import { applyTired, generateWorkout, isBodyweightExercise, movementKey, recentRows, schemeFor, suggestAlternatives, weightForExercise, type EquipmentMode, type WorkoutPlan } from '../lib/workout';
-import { perHand, fmtKg, snapPlan } from '../lib/plates';
+import { COMPOUND_RE, VARIANT_RE, applyTired, exerciseFit, fitsMode, generateWorkout, isBodyweightExercise, movementKey, recentlyDoneIds, recentRows, schemeFor, suggestAlternatives, weightForExercise, type EquipmentMode, type WorkoutPlan } from '../lib/workout';
+import { searchExercises } from '../lib/gym';
+import type { ChangeHit } from '../components/ChangeSheet';
+import { perHand, fmtKg, snapPlan, stepWeight } from '../lib/plates';
 import { asSessions, loadLog, type LogEntry } from '../lib/webLog';
 import { WebHistory } from './WebHistory';
 import { SPLITS, splitLabel } from '../lib/nextSplit';
 import { exName } from '../lib/names';
-import type { Goal } from '../lib/types';
+import type { ExerciseRow, Experience, Goal } from '../lib/types';
+import type { BenchmarkRef, Session } from '../store';
+import { progressionFor } from '../lib/progression';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { photosFor } from '../exercisePhotos';
 import { ExerciseHowTo } from '../components/ExerciseHowTo';
 import { ExerciseThumb } from '../components/ExerciseThumb';
@@ -31,11 +36,40 @@ import { Chevron } from '../components/Chevron';
 import { WebSession } from './WebSession';
 import { fitToDuration, planMinutes } from '../lib/webFit';
 import { exerciseFromRow, startSession, type WsExercise, type WsState } from '../lib/webSession';
-import { BENCH_CHOICES, benchmarksFromBench, benchOneRm, intensityForLevel, levelFromBench, setsForLevel } from '../lib/benchEstimate';
+import { BENCH_CHOICES, benchmarksFromBench, benchmarksFromHistory, benchOneRm, intensityForLevel, levelFromBench, levelFromHistory, setsForLevel } from '../lib/benchEstimate';
 
 const BRAND_ICON = require('../../assets/logo-mark.png');
 
-type Focus = 'push' | 'pull' | 'legs' | 'full';
+export type Focus = 'push' | 'pull' | 'legs' | 'full';
+
+/**
+ * App de iPhone (R-190): la misma pantalla que la web, pero los pesos salen
+ * del HISTORIAL (y de las marcas del test), no de la pregunta de la banca; la
+ * sesión se guarda en el historial de la app. Lo demás, idéntico a la web.
+ */
+export interface PlannerHost {
+  /** Historial de la app (recientes primero). */
+  sessions: Session[];
+  /** Marcas efectivas (test de marcas + mejores series). */
+  benchmarks: BenchmarkRef[];
+  /** Nivel del Perfil (series y carga); null = como la web sin nivel. */
+  level: Experience | null;
+  /** Lo que toca hoy (el bloque que hace más tiempo que no entrenas). */
+  initialFocus?: Focus;
+  /** Sesión en curso (se guarda fuera para sobrevivir a cerrar la app). */
+  active: { ws: WsState; kind: 'training' | 'benchmark' } | null;
+  onActive: (ws: WsState | null, kind?: 'training' | 'benchmark') => void;
+  /** Guarda la sesión terminada; devuelve la racha "Extra mile". */
+  onFinished: (ws: WsState, kind: 'training' | 'benchmark') => Promise<number>;
+  /** Debajo de la pantalla de la web: calendario y filas de la app. */
+  below?: React.ReactNode;
+}
+const PREFS_KEY = 'fittrack.planner.v1';
+/** "Hoy toca" (grupos de nextSplit) → la opción de la web. */
+export function focusFromGroups(groups: string[]): Focus {
+  const i = SPLITS.findIndex((g) => g.join() === groups.join());
+  return i === 0 ? 'push' : i === 1 ? 'pull' : i === 2 ? 'legs' : 'full';
+}
 const FOCUS_GROUPS: Record<Focus, string[]> = {
   push: SPLITS[0],
   pull: SPLITS[1],
@@ -60,7 +94,7 @@ function browserLang(): Lang {
 /** Prioridad en la web: los clásicos con dibujo real (+3) y, entre ellos, los
  *  multiarticulares (+2 más): una sesión de empuje empieza por un press, no
  *  por dos aperturas. */
-const COMPOUND = /press|squat|deadlift|row|pull|chin|dip|lunge|step|thrust|bridge|hack/i;
+const COMPOUND = COMPOUND_RE; // un solo criterio (app y web); "narrow" ya no cuenta como remo
 const TRICEPS = /tricep|dip|skull|french|kickback|pushdown|extension|close-grip|close grip/i;
 /** Sin gimnasio: nada de máquinas, poleas ni barras fijas. */
 const NEEDS_GYM = /machine|smith|cable|pulley|pulldown|pull down|leg curl|leg press|leg extension|hack|scott|butterfly|lever|hyperextension|roman chair/i;
@@ -86,7 +120,12 @@ export default function WebPlanner() {
   );
 }
 
-function Planner() {
+/** Inicio de la app (R-190): la pantalla de la web dentro del tema de la app. */
+export function AppPlanner(host: PlannerHost) {
+  return <Planner host={host} />;
+}
+
+function Planner({ host }: { host?: PlannerHost }) {
   const { t, i18n } = useTranslation();
   const { p } = useTheme();
   const { width } = useWindowDimensions();
@@ -97,11 +136,17 @@ function Planner() {
   if (!Object.keys(PREFER).length) {
     for (const e of exercises) {
       if (photosFor(e.id).kind === 'drawing')
-        PREFER[e.id] = 3 + (COMPOUND.test(e.name_en) ? 2 : 0) + (STAPLES.has(e.id) ? 1 : 0) + (ISOLATION.has(e.id) ? 2.5 : 0);
+        // Las variantes de especialista (agarre invertido, declive…) no abren la web.
+        PREFER[e.id] = 3 + (COMPOUND.test(e.name_en) ? 2 : 0) + (STAPLES.has(e.id) ? 1 : 0) + (ISOLATION.has(e.id) ? 2.5 : 0) - (VARIANT_RE.test(e.name_en) ? 3 : 0);
     }
   }
 
-  const [focus, setFocus] = useState<Focus>('push');
+  const [focus, setFocus] = useState<Focus>(host?.initialFocus ?? 'push');
+  // App: el historial llega después de montar; "hoy toca" se aplica mientras no haya entreno creado.
+  useEffect(() => {
+    if (host?.initialFocus && !plan) setFocus(host.initialFocus);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [host?.initialFocus]);
   const [goals, setGoals] = useState<Goal[]>(['build_muscle']);
   const toggleGoal = (g: Goal) => setGoals((gs) => (gs.includes(g) ? (gs.length > 1 ? gs.filter((x) => x !== g) : gs) : [...gs, g]));
   // R-168: "Cansadísimo" — ligero al principio, el peso sube poco a poco.
@@ -116,12 +161,40 @@ function Planner() {
   // R-150: la web no tiene historial; el press de banca (peso para 8 reps)
   // da el nivel y los pesos de toda la sesión. null = "No lo sé" (sin pesos).
   const [bench, setBench] = useState<number | null>(null);
-  const loads = mode !== 'bodyweight' && bench != null;
-  const level = loads ? levelFromBench(benchOneRm(bench!)) : null;
+  // App: sin pregunta de la banca; los pesos salen del historial y las marcas.
+  const loads = mode !== 'bodyweight' && (host ? true : bench != null);
+  // App: como la web con la banca, pero la banca sale de tus marcas reales.
+  const hostBench = useMemo(() => (host ? benchmarksFromHistory(host.benchmarks, exercises, isBodyweightExercise) : []), [host?.benchmarks, exercises]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hostLevel = useMemo(() => (host ? levelFromHistory(host.benchmarks, exercises) : null), [host?.benchmarks, exercises]); // eslint-disable-line react-hooks/exhaustive-deps
+  const level = host ? hostLevel ?? host.level : loads ? levelFromBench(benchOneRm(bench!)) : null;
+  /** Lo hecho antes (app: su historial; web: lo importado en este navegador). */
+  const past = host ? host.sessions : log.length ? asSessions(log) : null;
+  const benchmarksNow = () => (host ? hostBench : loads ? benchmarksFromBench(bench!, exercises, isBodyweightExercise) : undefined);
+  // App: se recuerdan las respuestas (y sirven al volver a una sesión en curso).
+  const prefsLoaded = useRef(!host);
+  useEffect(() => {
+    if (!host) return;
+    void AsyncStorage.getItem(PREFS_KEY).then((raw) => {
+      try {
+        const v = raw ? (JSON.parse(raw) as { goals?: Goal[]; duration?: number; mode?: EquipmentMode; tired?: boolean }) : {};
+        if (v.goals?.length) setGoals(v.goals);
+        if (v.duration && DURATIONS.includes(v.duration)) setDuration(v.duration);
+        if (v.mode && MODES.includes(v.mode)) setMode(v.mode);
+        if (typeof v.tired === 'boolean') setTired(v.tired);
+      } catch {
+        /* datos corruptos: se ignoran */
+      }
+      prefsLoaded.current = true;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   // R-152: la sesión en marcha (solo web, en memoria: no se guarda nada).
-  const [running, setRunning] = useState<WsState | null>(null);
+  const [localRunning, setLocalRunning] = useState<WsState | null>(null);
+  const running = host ? host.active?.ws ?? null : localRunning;
+  const runningKind = host?.active?.kind ?? 'training';
+  const setRunning = (ws: WsState | null) => (host ? host.onActive(ws, 'training') : setLocalRunning(ws));
   const cardioMin = Math.max(10, Math.round(duration / 3));
   const start = () => {
     if (!plan) return;
@@ -142,10 +215,11 @@ function Planner() {
 
   useEffect(() => {
     void loadFonts();
-    setLanguage(browserLang());
+    if (!host) setLanguage(browserLang());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (host || typeof document === 'undefined') return;
     document.documentElement.lang = lang;
     document.title = `FitTrack · ${t('qs_title')}`;
   }, [lang, t]);
@@ -160,6 +234,7 @@ function Planner() {
       return;
     }
     setPlan((prev) => (prev && wide ? build([]) : null));
+    if (host && prefsLoaded.current) void AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ goals, duration, mode, tired }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus, goals, tired, duration, mode, bench]);
 
@@ -175,23 +250,47 @@ function Planner() {
     const e = byId.get(id);
     return { cardio: e?.muscle_group === 'cardio', bodyweight: !e || isBodyweightExercise(e) };
   };
-  // R-177: 3 parecidos (mismo grupo, material parecido) con SU peso, no el del original.
+  // R-184: variedad. Cada "Crear entreno" mezcla distinto (semilla nueva);
+  // cambiar una respuesta en pantalla ancha mantiene la mezcla.
+  const seedRef = useRef(Date.now());
+  const avoidIds = () => (past ? recentlyDoneIds(past, 4) : []);
+  /** Un ejercicio de la base listo para la sesión, con SU peso (no el del original). */
+  const altFor = (cur: WsExercise, e: ExerciseRow): WsExercise => {
+    const pend = cur.sets.find((x) => !x.done_at) ?? cur.sets[0];
+    const left = Math.max(1, cur.sets.filter((x) => !x.done_at).length);
+    const benchmarks = benchmarksNow();
+    const recent = past ? recentRows(past) : undefined;
+    const intensity = level ? intensityForLevel(level) : ('moderate' as const);
+    const w = weightForExercise(e, { benchmarks, recent, mode, intensity, reps: pend.reps || 10 });
+    return exerciseFromRow(
+      { exercise_id: e.id, sets: left, reps: pend.reps || 10, rest_sec: cur.rest, recommended_weight_kg: w ? w.weight_kg : 0 },
+      infoOf,
+      pend.min || cardioMin,
+    );
+  };
+  // R-177/R-184: la recomendada + opciones (mismo grupo, material parecido), con SU peso.
   const alternatives = (cur: WsExercise, taken: string[]): WsExercise[] => {
     const orig = byId.get(cur.id);
     if (!orig) return [];
     const pend = cur.sets.find((x) => !x.done_at) ?? cur.sets[0];
-    const left = Math.max(1, cur.sets.filter((x) => !x.done_at).length);
-    const benchmarks = loads ? benchmarksFromBench(bench!, exercises, isBodyweightExercise) : undefined;
-    const recent = log.length ? recentRows(asSessions(log)) : undefined;
+    const benchmarks = benchmarksNow();
+    const recent = past ? recentRows(past) : undefined;
     const intensity = level ? intensityForLevel(level) : ('moderate' as const);
-    return suggestAlternatives(orig, exercises.filter(allowed), { mode, benchmarks, recent, intensity, reps: pend.reps || 10, exclude: taken, limit: 3 }).map((e) => {
-      const w = weightForExercise(e, { benchmarks, recent, mode, intensity, reps: pend.reps || 10 });
-      return exerciseFromRow(
-        { exercise_id: e.id, sets: left, reps: pend.reps || 10, rest_sec: cur.rest, recommended_weight_kg: w ? w.weight_kg : 0 },
-        infoOf,
-        pend.min || cardioMin,
-      );
-    });
+    return suggestAlternatives(orig, exercises.filter(allowed), { mode, benchmarks, recent, intensity, reps: pend.reps || 10, exclude: taken, avoid: avoidIds(), limit: 12 }).map((e) => altFor(cur, e));
+  };
+  // R-185: "O elígelo tú" — cualquier ejercicio, en cualquier idioma, y si sirve.
+  const searchAlt = (cur: WsExercise, taken: string[], query: string): ChangeHit[] => {
+    const orig = byId.get(cur.id);
+    const order = { same: 0, other: 1, gear: 2 } as const;
+    return searchExercises(exercises, query)
+      .filter((e) => !taken.includes(e.id))
+      .map((e, i) => ({ e, i, fit: allowed(e) && fitsMode(e, mode) ? exerciseFit(orig, e, mode) : ('gear' as const) }))
+      .sort((a, b) => order[a.fit] - order[b.fit] || a.i - b.i)
+      .map(({ e, fit }) => ({ id: e.id, group: e.muscle_group, name: exName(e, lang), sub: '', fit }));
+  };
+  const buildAlt = (cur: WsExercise, id: string): WsExercise | null => {
+    const e = byId.get(id);
+    return e ? altFor(cur, e) : null;
   };
 
   // Brazos según el día: en empuje, tríceps; en tirón, bíceps (como en un
@@ -209,13 +308,17 @@ function Planner() {
       equipment_mode: mode,
       experience: level ?? 'intermediate',
       // Marcas estimadas desde la banca → peso recomendado en cada ejercicio con carga.
-      benchmarks: loads ? benchmarksFromBench(bench!, exercises, isBodyweightExercise) : undefined,
+      benchmarks: benchmarksNow(),
       // Los clásicos con dibujo real primero: reconocibles y con imagen en cada fila.
       prefer,
+      // R-184: los clásicos siguen delante, pero no siempre los mismos.
+      seed: seedRef.current,
+      variety: 3,
+      avoid_ids: avoidIds(),
       intensity: level ? intensityForLevel(level) : ('moderate' as const),
       goals,
       // Historial importado de WhatsApp → pesos de lo que ya hiciste.
-      recent: log.length ? recentRows(asSessions(log)) : undefined,
+      recent: past ? recentRows(past) : undefined,
       exercises,
       // La web no pregunta el nivel: nada avanzado (pinos, muscle-ups…), y sin
       // gimnasio nada que necesite máquina; sin material, tampoco barra fija.
@@ -257,6 +360,18 @@ function Planner() {
       )
       .map(({ x }) => x);
     // Cansadísimo: rampa sobre el orden final; luego, pesos que existen (R-171).
+    // App: con historial manda lo que levantaste de verdad; si completaste
+    // todas las reps la última vez, el siguiente peso estándar (+2,5 kg…).
+    if (host && !tired) {
+      const today = new Date();
+      const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      plan.exercises = plan.exercises.map((x) => {
+        const e = byId.get(x.exercise_id);
+        if (!e || e.muscle_group === 'cardio' || isBodyweightExercise(e)) return x;
+        const prog = progressionFor(x.exercise_id, host.sessions, x.reps, iso, (kg) => stepWeight(e.equipment, kg, 1, e.name_en));
+        return prog ? { ...x, recommended_weight_kg: prog.to } : x;
+      });
+    }
     if (tired) plan.exercises = applyTired(plan.exercises);
     plan.exercises = snapPlan(plan.exercises, (id) => byId.get(id));
     plan.tired = tired || undefined;
@@ -264,6 +379,7 @@ function Planner() {
     return plan;
   };
   const create = (exclude: string[] = []) => {
+    seedRef.current = Date.now();
     setPlan(build(exclude));
     // En móvil las preguntas se pliegan en un resumen: se vuelve arriba.
     if (!wide) setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 30);
@@ -291,7 +407,8 @@ function Planner() {
       </Text>
       <Text style={[styles.tagline, { color: p.secondary }]}>{t('web_tagline')}</Text>
 
-      <Question label={t('web_q_focus')}>
+      {/* App: lo que toca hoy según tu historial (ya marcado); se cambia tocando otro. */}
+      <Question label={t('web_q_focus')} hint={host?.initialFocus && host.sessions.length ? t('app_today_hint', { what: focusLabel(host.initialFocus) }) : undefined}>
         {FOCI.map((f) => (
           <Chip key={f} label={focusLabel(f)} on={focus === f} onPress={() => setFocus(f)} />
         ))}
@@ -312,7 +429,7 @@ function Planner() {
         ))}
       </Question>
       {/* Sin historial: una pregunta da el nivel y los pesos (solo si hay carga). */}
-      {mode !== 'bodyweight' ? (
+      {mode !== 'bodyweight' && !host ? (
         <Question label={t('web_q_bench')} hint={t('web_q_bench_hint')}>
           <Chip label={t('web_bench_unknown')} on={bench == null} onPress={() => setBench(null)} />
           {BENCH_CHOICES.map((kg) => (
@@ -339,7 +456,8 @@ function Planner() {
         <Text style={[styles.primaryText, { color: p.onAccent }]}>{t('web_create')}</Text>
       </Pressable>
       )}
-      {/* R-169: historial con WhatsApp (pegar la conversación). */}
+      {/* R-169: historial con WhatsApp (pegar la conversación). En la app, el Historial va debajo. */}
+      {host ? null : (
       <Pressable
         accessibilityRole="button"
         onPress={() => setHistoryOpen(true)}
@@ -349,6 +467,7 @@ function Planner() {
           {log.length ? t('wa_history_n', { count: log.length }) : t('wa_history_link')}
         </Text>
       </Pressable>
+      )}
     </View>
   );
 
@@ -432,7 +551,7 @@ function Planner() {
       })}
       {/* El consejo del peso solo si hay algo que cargar. */}
       {mode !== 'bodyweight' ? (
-        <Text style={[styles.tip, { color: p.secondary, borderTopColor: p.border }]}>{t(loads ? 'web_weight_tip_bench' : 'web_weight_tip')}</Text>
+        <Text style={[styles.tip, { color: p.secondary, borderTopColor: p.border }]}>{t(host ? (past?.length || host.benchmarks.length ? 'app_weight_tip_history' : 'app_weight_tip_new') : loads ? 'web_weight_tip_bench' : 'web_weight_tip')}</Text>
       ) : null}
       <Pressable
         accessibilityRole="button"
@@ -474,6 +593,7 @@ function Planner() {
               <Image source={BRAND_ICON} style={styles.brandIcon} accessibilityIgnoresInvertColors />
               <Text style={[styles.brand, { color: p.text }]}>FitTrack</Text>
             </Pressable>
+            {host ? null : (
             <View style={styles.langs} accessibilityRole="radiogroup" accessibilityLabel={t('profile_language')}>
               {LANGS.slice()
                 .sort((a, b) => ['es', 'en', 'nl', 'fr'].indexOf(a) - ['es', 'en', 'nl', 'fr'].indexOf(b))
@@ -492,12 +612,17 @@ function Planner() {
                   </Pressable>
                 ))}
             </View>
+            )}
           </View>
           )}
 
           {running ? (
             <WebSession
+              key={running.started}
               initial={running}
+              onState={host ? (ws) => host.onActive(ws, runningKind) : undefined}
+              onFinished={host ? (ws) => host.onFinished(ws, runningKind) : undefined}
+              noExtra={runningKind === 'benchmark'}
               byId={byId}
               onExit={() => setRunning(null)}
               onNew={() => {
@@ -505,10 +630,13 @@ function Planner() {
                 setPlan(null);
               }}
               exitSignal={exitSignal}
-              onAlternatives={alternatives}
+              onAlternatives={runningKind === 'benchmark' ? undefined : alternatives}
+              onSearch={searchAlt}
+              onBuildAlt={buildAlt}
               onLog={setLog}
               onTop={() => setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0)}
               onExtra={(taken) => {
+                if (runningKind === 'benchmark') return null;
                 // Un ejercicio más, con las mismas reglas (grupo con menos, sin repetir movimiento).
                 const keys = new Set(taken.map((id) => movementKey(byId.get(id)!)));
                 const cand = build(taken).exercises.find((x) => !taken.includes(x.exercise_id) && !keys.has(movementKey(byId.get(x.exercise_id)!)));
@@ -523,12 +651,13 @@ function Planner() {
             {result ?? empty}
           </View>
           )}
+          {running ? null : host?.below}
 
           {/* Créditos: dibujos de Everkinetic con licencia CC BY-SA 3.0, modificados
               (el enlace lleva a la lista de originales, fuentes y cambios). */}
           {running ? null : (
           <View style={styles.footerWrap}>
-            <Text style={[styles.footer, { color: p.dim }]}>{t('web_footer')}</Text>
+            <Text style={[styles.footer, { color: p.dim }]}>{t(host ? 'app_footer' : 'web_footer')}</Text>
             <View style={styles.footerLinks}>
               {[
                 [t('web_footer_drawings'), DRAWINGS_CREDITS],

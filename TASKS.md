@@ -435,6 +435,28 @@ Sin contar dibujos (R-151) ni la prueba en iPhone (decisión del usuario). Nota:
 
 ## Hecho recientemente
 
+### Fase 28 — La app copia la web (2026-11-26, R-190) ✅
+- [x] Inicio = pantalla de la web + calendario; lo que toca hoy marcado y cambiable; Cansadísimo.
+- [x] Pesos desde el historial (progresión + estimación desde marcas reales; nivel igual); sin pregunta de banca.
+- [x] Sesión = `WebSession` (mismo componente que la web), guardada en el historial; Extra mile vuelve a guardar; se reanuda al reabrir; aviso del descanso con pantalla bloqueada.
+- [x] Test de marcas con la misma pantalla (nunca 0 kg).
+- [x] Historial: importar de la web sin borrar (sin duplicados) y eliminar un entreno.
+- [x] Tests 229/229, tsc 0, export app y web, capturas 01–27 + vídeo, capturas web 3 anchos (0 errores). Jobs: SÍ (v2.0).
+- [ ] Sugerencias Jobs (no bloquean): tarjetas del Historial al estilo de la tarjeta web; en el primer arranque, sugerir "Establecer marcas" junto al consejo de pesos; ⛔ plegar las preguntas en un resumen cuando hay historial (decisión del usuario: pidió igual que la web).
+- [ ] Probar en iPhone real (usuario).
+
+
+### Fase 27 — Variedad y cambiar ejercicio a mano (2026-11-26, R-184…R-186; app y web) — sin commit (petición del usuario)
+- [x] R-184 variedad con sentido: semilla por sesión, rotación de las 4 últimas sesiones, multiarticular primero (`generateWorkout`).
+- [x] R-185 hoja "Cambiar": recomendada + 3 opciones + "Ver más" + buscador en 4 idiomas con veredicto (sirve / otro grupo / material).
+- [x] Tests 215/215, tsc 0, build web, capturas app y web revisadas (0 errores de consola). Jobs: SÍ, 85/100 → 88/100 tras la 2.ª vuelta.
+- [x] R-188 "Cambiar" en la vista previa del descanso (app y web), sin parar el contador; la hoja muestra el descanso en vivo. Alternativas por familia de movimiento (curl ↔ curl).
+- [ ] Commit: cuando el usuario lo pida (pidió no commitear). Falta regenerar el vídeo.
+- [ ] ⛔ R-186 ejercicio propio fuera de la base: decisión del usuario.
+- [x] R-189 manifiesto de privacidad iOS en `app.json`; export iOS OK. ⛔ Envío: usuario (ver Fase 26).
+- [x] Sugerencias Jobs aplicadas (2.ª vuelta): "Orden" plegado en "Cambiar el orden"; alternativas del mismo tipo (press por multiarticular, no aperturas); ningún grupo abre con una variante de especialista (`VARIANT_RE`: agarre invertido, declive, déficit, Smith…; −3 en la web). Tests 217/217. Jobs: SÍ, 88/100.
+
+
 ### Fase 26 — Cambiar ejercicio / orden, contador y tiendas (2026-11-22, R-176…R-181) ✅
 - [x] R-178 contador de la sesión en la app: la tarjeta actual avanza sola, "Ejercicio n de m · Serie n de m", "Siguiente" = próximo pendiente, Finalizar cuando no queda nada; descanso sin el segundo de más (app y web).
 - [x] R-176/R-177 hoja "Cambiar" en app y web: 3 parecidos ("Usar"), "Hacerlo más tarde", Orden (Subir/Bajar). Quitado "¿Máquina ocupada?" de "Más opciones" (lo cubre "Cambiar").

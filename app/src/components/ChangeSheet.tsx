@@ -1,18 +1,26 @@
 /**
  * Hoja "Cambiar ejercicio" (R-176/R-177; app y web, mismo componente).
  * Un solo sitio para lo que pasa de verdad en el gimnasio:
- * 1. "Por uno parecido": 3 alternativas (mismo grupo, material parecido) →
- *    "Usar" lo sustituye; lo ya hecho del original se guarda.
+ * 1. "Te recomendamos": la mejor alternativa (mismo grupo, material parecido,
+ *    rotando lo de las últimas sesiones) + "Otras opciones" (3, "Ver más")
+ *    → "Usar" lo sustituye; lo ya hecho del original se guarda (R-184).
+ *    "O elígelo tú": buscador por nombre en NL/ES/EN/FR; cada resultado dice
+ *    si sirve (mismo grupo), es de otro grupo o necesita otro material (R-185).
  * 2. "Hacerlo más tarde": el ejercicio pasa al final (máquina ocupada).
  * 3. "Orden": los ejercicios pendientes con Subir / Bajar.
  * Sin arrastrar (frágil en táctil y sin dependencias): flechas de 44 pt.
  */
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme-context';
 import { ExerciseThumb } from './ExerciseThumb';
 
 export type ChangeAlt = { id: string; group: string; name: string; sub: string };
+/** Resultado de la búsqueda manual: same = sirve · other = otro grupo · gear = otro material. */
+export type ChangeHit = ChangeAlt & { fit: 'same' | 'other' | 'gear' };
+/** Cuántas "otras opciones" se ven antes de "Ver más". */
+const FIRST_OPTS = 3;
 export type ChangeRow = { key: string; id: string; group: string; name: string; done: boolean; current: boolean };
 
 function Arrow({ up, color }: { up: boolean; color: string }) {
@@ -35,15 +43,22 @@ function Arrow({ up, color }: { up: boolean; color: string }) {
 export function ChangeSheet({
   title,
   alts,
+  search,
   rows,
   onSwap,
   onLater,
   onMove,
   onClose,
+  restLeft,
 }: {
+  /** R-188: segundos de descanso que quedan (se abre desde el descanso; el contador sigue). */
+  restLeft?: number;
   /** Nombre del ejercicio que se cambia. */
   title: string;
+  /** Alternativas por relevancia; la primera es la recomendada. */
   alts: ChangeAlt[];
+  /** Búsqueda manual (cualquier ejercicio de la base, en cualquier idioma). */
+  search?: (q: string) => ChangeHit[];
   /** Todos los ejercicios en su orden (hechos incluidos, sin flechas). */
   rows: ChangeRow[];
   onSwap: (id: string) => void;
@@ -56,6 +71,36 @@ export function ChangeSheet({
   const { p } = useTheme();
   const { width: winW } = useWindowDimensions();
   const wide = winW > 700;
+  const [q, setQ] = useState('');
+  const [more, setMore] = useState(false);
+  // Orden plegado: se usa poco (Jobs, Fase 27); la hoja abre con lo esencial.
+  const [orderOpen, setOrderOpen] = useState(false);
+  const hits = search && q.trim().length >= 2 ? search(q).slice(0, 10) : null;
+  const reco = alts[0];
+  const others = alts.slice(1, more ? undefined : 1 + FIRST_OPTS);
+  const fitText = (h: ChangeHit) => {
+    const g = t(`group_${h.group}`).toLocaleLowerCase();
+    return h.fit === 'gear' ? t('chg_fit_gear') : t(h.fit === 'same' ? 'chg_fit_same' : 'chg_fit_other', { group: g });
+  };
+  const altRow = (a: ChangeAlt, sub: string, subStrong = false, key = a.id) => (
+    <View key={key} style={[styles.row, { borderBottomColor: p.border }]}>
+      <View style={[styles.thumb, { borderColor: p.border }]}>
+        <ExerciseThumb id={a.id} group={a.group} size={40} color={p.text} />
+      </View>
+      <View style={styles.rowMain}>
+        <Text style={[styles.rowName, { color: p.text }]} numberOfLines={2}>{a.name}</Text>
+        {sub ? <Text style={[styles.rowSub, { color: subStrong ? p.text : p.secondary, fontWeight: subStrong ? '700' : '400' }]} numberOfLines={2}>{sub}</Text> : null}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t('alt_use')} ${a.name}`}
+        onPress={() => onSwap(a.id)}
+        style={({ pressed }) => [styles.use, { borderColor: p.text, opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Text style={[styles.useText, { color: p.text }]}>{t('alt_use')}</Text>
+      </Pressable>
+    </View>
+  );
   // Solo se mueve entre pendientes: lo hecho queda donde está.
   const movable = rows.map((r) => !r.done);
   const prevMovable = (i: number) => {
@@ -76,28 +121,48 @@ export function ChangeSheet({
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <Text style={[styles.title, { color: p.text }]} accessibilityRole="header">{t('chg_title')}</Text>
             <Text style={[styles.sub, { color: p.secondary }]} numberOfLines={2}>{title}</Text>
+            {restLeft && restLeft > 0 ? (
+              <Text style={[styles.rest, { color: p.text }]} accessibilityLabel={`${t('rest_title')}: ${restLeft} s`}>
+                {t('rest_title')} · {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, '0')}
+              </Text>
+            ) : null}
 
-            <Text style={[styles.section, { color: p.secondary }]}>{t('chg_similar')}</Text>
-            {alts.length === 0 ? <Text style={[styles.none, { color: p.secondary }]}>{t('chg_none')}</Text> : null}
-            {alts.map((a) => (
-              <View key={a.id} style={[styles.row, { borderBottomColor: p.border }]}>
-                <View style={[styles.thumb, { borderColor: p.border }]}>
-                  <ExerciseThumb id={a.id} group={a.group} size={40} color={p.text} />
-                </View>
-                <View style={styles.rowMain}>
-                  <Text style={[styles.rowName, { color: p.text }]} numberOfLines={2}>{a.name}</Text>
-                  {a.sub ? <Text style={[styles.rowSub, { color: p.secondary }]} numberOfLines={1}>{a.sub}</Text> : null}
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t('alt_use')} ${a.name}`}
-                  onPress={() => onSwap(a.id)}
-                  style={({ pressed }) => [styles.use, { borderColor: p.text, opacity: pressed ? 0.6 : 1 }]}
-                >
-                  <Text style={[styles.useText, { color: p.text }]}>{t('alt_use')}</Text>
-                </Pressable>
-              </View>
-            ))}
+            {hits ? null : (
+              <>
+                <Text style={[styles.section, { color: p.secondary }]}>{t('chg_reco')}</Text>
+                {reco ? altRow(reco, reco.sub) : <Text style={[styles.none, { color: p.secondary }]}>{t('chg_none')}</Text>}
+                {others.length ? <Text style={[styles.section, { color: p.secondary }]}>{t('chg_more_opts')}</Text> : null}
+                {others.map((a) => altRow(a, a.sub))}
+                {!more && alts.length > 1 + FIRST_OPTS ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setMore(true)}
+                    style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.6 : 1 }]}
+                  >
+                    <Text style={[styles.moreText, { color: p.text }]}>{t('chg_show_more', { count: alts.length - 1 - FIRST_OPTS })}</Text>
+                  </Pressable>
+                ) : null}
+              </>
+            )}
+
+            {search ? (
+              <>
+                <Text style={[styles.section, { color: p.secondary }]}>{t('chg_pick')}</Text>
+                <TextInput
+                  style={[styles.input, { borderColor: p.border, color: p.text, backgroundColor: p.fieldBg }]}
+                  placeholder={t('chg_search_ph')}
+                  placeholderTextColor={p.secondary}
+                  value={q}
+                  onChangeText={setQ}
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  returnKeyType="search"
+                  accessibilityLabel={t('chg_search_ph')}
+                />
+                {hits && hits.length === 0 ? <Text style={[styles.none, { color: p.secondary }]}>{t('chg_no_match')}</Text> : null}
+                {(hits || []).map((h) => altRow(h, fitText(h), h.fit === 'same', `s-${h.id}`))}
+              </>
+            ) : null}
 
             {onLater ? (
               <Pressable
@@ -109,7 +174,17 @@ export function ChangeSheet({
               </Pressable>
             ) : null}
 
-            {rows.filter((r) => !r.done).length > 1 ? (
+            {rows.filter((r) => !r.done).length > 1 && !orderOpen ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: false }}
+                onPress={() => setOrderOpen(true)}
+                style={({ pressed }) => [styles.moreBtn, { marginTop: 12, opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Text style={[styles.moreText, { color: p.text }]}>{t('chg_order_open')}</Text>
+              </Pressable>
+            ) : null}
+            {rows.filter((r) => !r.done).length > 1 && orderOpen ? (
               <>
                 <Text style={[styles.section, { color: p.secondary }]}>{t('chg_order')}</Text>
                 {rows.map((r, i) => {
@@ -175,8 +250,12 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 },
   title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
   sub: { fontSize: 15, marginTop: 4 },
+  rest: { fontSize: 15, fontWeight: '700', marginTop: 6, fontVariant: ['tabular-nums'] },
   section: { fontSize: 13, fontWeight: '600', letterSpacing: 1.2, textTransform: 'uppercase', marginTop: 22, marginBottom: 4 },
   none: { fontSize: 15, paddingVertical: 12 },
+  moreBtn: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  moreText: { fontSize: 15, fontWeight: '700', textDecorationLine: 'underline' },
+  input: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, fontSize: 16, marginTop: 6, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   thumb: { width: 48, height: 48, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   rowMain: { flex: 1 },

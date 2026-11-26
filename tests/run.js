@@ -196,6 +196,62 @@ eq(wlib.movementKey(byId.get('leg_curls_laying')) === wlib.movementKey(byId.get(
   const std = plan2.exercises.filter((x) => x.recommended_weight_kg > 0).every((x) => { const e = byId.get(x.exercise_id); return pl.snapWeight(e.equipment, x.recommended_weight_kg, e.name_en) === x.recommended_weight_kg; });
   eq(ws.length > 0 && std, true, 'generateWorkout: pesos desde marcas = pesos estándar (discos de 2,5 / mancuernas reales)');
 }
+// R-184: variedad. Sin semilla, determinista; con semilla, cambia entre sesiones,
+// lo de las últimas sesiones cede el sitio y el primero de cada grupo es un multiarticular.
+{
+  const allEx = [...byId.values()];
+  const base = { groups: ['chest', 'shoulders', 'arms'], equipment_mode: 'full_gym', experience: 'intermediate', intensity: 'moderate', exercises: allEx };
+  const ids = (p) => p.exercises.map((x) => x.exercise_id).join(',');
+  eq(ids(wlib.generateWorkout(base)), ids(wlib.generateWorkout(base)), 'R-184: sin semilla, mismo entreno (tests estables)');
+  eq(ids(wlib.generateWorkout({ ...base, seed: 7 })), ids(wlib.generateWorkout({ ...base, seed: 7 })), 'R-184: misma semilla → mismo entreno (reproducible)');
+  const mixes = new Set();
+  const used = new Set();
+  for (let i = 0; i < 10; i++) {
+    const p = wlib.generateWorkout({ ...base, seed: i });
+    mixes.add(ids(p));
+    p.exercises.forEach((x) => used.add(x.exercise_id));
+  }
+  ok(mixes.size >= 6, `R-184: 10 sesiones → ${mixes.size} mezclas distintas (≥ 6)`);
+  ok(used.size >= 12, `R-184: 10 sesiones usan ${used.size} ejercicios distintos (≥ 12)`);
+  const first = wlib.generateWorkout({ ...base, seed: 3 });
+  const avoid = first.exercises.map((x) => x.exercise_id);
+  const next = wlib.generateWorkout({ ...base, seed: 4, avoid_ids: avoid });
+  const repeated = next.exercises.filter((x) => avoid.includes(x.exercise_id)).length;
+  ok(repeated <= 1, `R-184: tras una sesión, repite ${repeated} ejercicio(s) (≤ 1)`);
+  let compoundFirst = true;
+  for (let i = 0; i < 10; i++) {
+    const p = wlib.generateWorkout({ ...base, groups: ['chest', 'back', 'legs'], seed: 100 + i });
+    for (const g of ['chest', 'back', 'legs']) {
+      const f = p.exercises.find((x) => byId.get(x.exercise_id).muscle_group === g);
+      if (f && !wlib.COMPOUND_RE.test(byId.get(f.exercise_id).name_en)) compoundFirst = false;
+    }
+  }
+  eq(compoundFirst, true, 'R-184: con variedad, el primero de pecho/espalda/piernas es multiarticular');
+  // "Cambiar": la recomendada + al menos 3 opciones más del mismo grupo.
+  const alts = wlib.suggestAlternatives(byId.get('bench_press'), allEx, { mode: 'full_gym', limit: 12 });
+  ok(alts.length >= 4 && alts.every((e) => e.muscle_group === 'chest'), `R-184: "Cambiar" ofrece ${alts.length} opciones del mismo grupo (≥ 4)`);
+  // Jobs (Fase 27): alternativas del mismo tipo y sin variantes raras al abrir un grupo.
+  const pressAlts = wlib.suggestAlternatives(byId.get('bench_press'), allEx, { mode: 'full_gym', limit: 4 });
+  eq(pressAlts.every((e) => wlib.COMPOUND_RE.test(e.name_en)), true, 'Jobs: las 4 primeras alternativas a la banca son multiarticulares (no aperturas)');
+  let plainFirst = true;
+  for (let i = 0; i < 20; i++) {
+    const p = wlib.generateWorkout({ ...base, groups: ['chest', 'back', 'legs'], seed: 200 + i });
+    for (const g of ['chest', 'back', 'legs']) {
+      const f = p.exercises.find((x) => byId.get(x.exercise_id).muscle_group === g);
+      if (f && wlib.VARIANT_RE.test(byId.get(f.exercise_id).name_en)) plainFirst = false;
+    }
+  }
+  eq(plainFirst, true, 'Jobs: ningún grupo abre con una variante de especialista (agarre invertido, declive, Smith…)');
+  const curlAlts = wlib.suggestAlternatives(byId.get('hammercurls'), allEx, { mode: 'full_gym', limit: 4 });
+  eq(curlAlts.every((e) => /curl/i.test(e.name_en)), true, 'R-188: las alternativas a un curl martillo son curls (no "Axe Hold")');
+  eq(wlib.COMPOUND_RE.test('Butterfly Narrow Grip'), false, 'R-188: "Narrow" no es un remo (aperturas ≠ multiarticular)');
+  const flyAlts = wlib.suggestAlternatives(byId.get('butterfly_narrow_grip'), allEx, { mode: 'full_gym', limit: 3 });
+  eq(flyAlts.every((e) => /fly|flye/i.test(e.name_en)), true, 'R-188: las alternativas a una apertura son aperturas');
+  // R-185: ¿sirve? mismo grupo / otro grupo / otro material.
+  eq(wlib.exerciseFit(byId.get('bench_press'), byId.get('push_ups'), 'full_gym'), 'same', 'R-185: flexiones por banca = sirve');
+  eq(wlib.exerciseFit(byId.get('bench_press'), byId.get('back_squat'), 'full_gym'), 'other', 'R-185: sentadilla por banca = otro grupo');
+  eq(wlib.exerciseFit(byId.get('push_ups'), byId.get('bench_press'), 'bodyweight'), 'gear', 'R-185: banca sin material = necesita material');
+}
 // R-150: web sin historial — el press de banca da nivel y pesos para toda la sesión.
 {
   const bTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/benchEstimate.ts'), 'utf8');
@@ -391,6 +447,10 @@ eq(wlib.movementKey(byId.get('leg_curls_laying')) === wlib.movementKey(byId.get(
     eq([m.ex.map((x) => x.id), ws.current(m), ws.doneSets(m)], [['b', 'c', 'a'], { ei: 0, si: 0 }, 1], 'hacerlo más tarde: al final, conserva lo hecho');
     const fin = ws.skipRest(ws.completeSet(ws.skipRest(ws.completeSet(q, 2000)), 3000));
     eq(ws.moveExercise(fin, 0, 2).ex.map((x) => x.id), ['a', 'b', 'c'], 'lo terminado no se mueve');
+    // R-188: terminado "a", en pleno descanso se cambia el siguiente ("b"): el contador sigue igual.
+    const resting = ws.completeSet(ws.skipRest(ws.completeSet(q, 2000)), 3000);
+    const rs = ws.swapExercise(resting, ws.current(resting).ei, alt);
+    eq([ws.current(resting).ei, rs.ex.map((x) => x.id), rs.restUntil, ws.restLeft(rs, 10000)], [1, ['a', 'z', 'c'], resting.restUntil, ws.restLeft(resting, 10000)], 'R-188: cambiar el siguiente durante el descanso no para ni reinicia el contador');
   }
   s = ws.setField(s, 'kg', 14);
   eq(s.ex[2].sets[1].kg, 14, 'setField: el peso nuevo pasa a la serie que queda');
@@ -497,6 +557,11 @@ ok(found.some((e) => e.id === 'back_squat'), 'searchExercises encuentra back_squ
 eq(web.searchExercises(ALL.exercises, '', 'cardio', 'all').every((e) => e.muscle_group === 'cardio'), true, 'filtro por grupo=cardio');
 ok(web.searchExercises(ALL.exercises, 'press', 'chest', 'barbell').every((e) => e.muscle_group === 'chest' && e.equipment === 'barbell'), true, 'filtro grupo+equipo');
 ok(web.searchExercises(ALL.exercises, 'BENCH', 'all', 'all').some((e) => e.id === 'bench_press'), true, 'búsqueda case-insensitive');
+// R-185: búsqueda en los 4 idiomas, sin tildes y por palabras.
+for (const [q, id] of [['press banca', 'bench_press'], ['elevacion lateral', 'lateral_raises'], ['bankdrukken', 'bench_press'], ['développé couché', 'bench_press'], ['sentadilla', 'back_squat']]) {
+  const r = web.searchExercises(ALL.exercises, q, 'all', 'all');
+  ok(r.some((e) => e.id === id), `R-185: "${q}" encuentra ${id}`);
+}
 
 const norm = web.normalizeSession({ id: 'n1', date: todayISO(0), exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 0, weight_kg: 0 }, { reps: 10.4, weight_kg: 100.456 }] }] });
 eq(norm.exercises[0].sets.length, 1, 'normalizeSession descarta sets vacíos');
@@ -561,6 +626,12 @@ section('Fase 16 — copia de seguridad completa (store.backupJson / parseBackup
       importPhotos: async (m) => { for (const [k, v] of Object.entries(m)) photos.set(k, v); return Object.keys(m).length; },
     },
     './lib/homePhoto': { loadHomePhoto: async () => home, saveHomePhoto: async (u) => void (home = u) },
+    './lib/appSession': (() => {
+      const js = ts.transpileModule(fs.readFileSync(path.join(ROOT, 'app/src/lib/appSession.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+      const m = { exports: {} };
+      new Function('module', 'exports', 'require', js)(m, m.exports, () => ({}));
+      return m.exports;
+    })(),
   };
   const mod = { exports: {} };
   new Function('module', 'exports', 'require', storeJs)(mod, mod.exports, (n) => {
@@ -595,6 +666,58 @@ section('Fase 16 — copia de seguridad completa (store.backupJson / parseBackup
   ok(v1 && v1.sessions.length === 1 && Object.keys(v1.photos).length === 0, 'acepta la exportación vieja (v1, sin fotos) y filtra entradas rotas');
   ok(/^fittrack-backup-\d{4}-\d{2}-\d{2}\.json$/.test(S.backupFileName(new Date(2026, 0, 5))), 'nombre del archivo: fittrack-backup-AAAA-MM-DD.json');
   eq(S.backupFileName(new Date(2026, 0, 5)), 'fittrack-backup-2026-01-05.json', 'fecha con ceros');
+}
+
+// ------------------------------------------- R-190: la sesión de la web en la app
+section('R-190 — sesión de la web en la app: guardar, importar de la web sin borrar');
+{
+  const js = ts.transpileModule(fs.readFileSync(path.join(ROOT, 'app/src/lib/appSession.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  const m = { exports: {} };
+  new Function('module', 'exports', 'require', js)(m, m.exports, () => ({}));
+  const A = m.exports;
+  const ws = {
+    started: 0, restUntil: null, finished: 120000,
+    ex: [
+      { id: 'bench', rest: 90, cardio: false, bodyweight: false, sets: [{ reps: 10, kg: 40, done_at: 1 }, { reps: 8, kg: 42.5, done_at: 2 }, { reps: 8, kg: 42.5 }] },
+      { id: 'push_ups', rest: 60, cardio: false, bodyweight: true, sets: [{ reps: 15, kg: 20, done_at: 3 }] },
+      { id: 'run', rest: 0, cardio: true, bodyweight: true, sets: [{ reps: 0, kg: 0, min: 15, done_at: 4 }] },
+      { id: 'fly', rest: 60, cardio: false, bodyweight: false, sets: [{ reps: 12, kg: 10 }] },
+      { id: 'bench', rest: 90, cardio: false, bodyweight: false, sets: [{ reps: 6, kg: 45, done_at: 5 }] },
+    ],
+  };
+  const exs = A.wsExercises(ws);
+  eq(exs.map((e) => [e.exercise_id, e.sets.length]), [['bench', 3], ['push_ups', 1], ['run', 1]], 'wsExercises: solo lo hecho; el mismo ejercicio se une');
+  eq([exs[1].sets[0].weight_kg, exs[2].sets[0].duration_min, exs[0].sets.every((x) => x.done)], [0, 15, true], 'sin carga = 0 kg; cardio en minutos; todo marcado como hecho');
+  eq(A.wsMinutes(ws, 0), 2, 'wsMinutes: duración de la sesión');
+  const entry = { date: '2026-11-21', min: 52, extra: true, ex: [{ id: 'bench', sets: 3, reps: 10, kg: 42.5 }, { id: 'run', sets: 1, reps: 0, kg: 0, min: 15 }] };
+  const s1 = A.sessionFromEntry(entry, 'x1');
+  eq([s1.date, s1.duration_min, s1.extra_mile, s1.exercises[0].sets.length, s1.exercises[0].sets[2], s1.exercises[1].sets[0].duration_min], ['2026-11-21', 52, true, 3, { reps: 10, weight_kg: 42.5, done: true }, 15], 'sessionFromEntry: entreno de la web → sesión de la app');
+  const old = { id: 'o', date: '2026-11-10', exercises: [{ exercise_id: 'squat', sets: [{ reps: 5, weight_kg: 80 }] }] };
+  const add = A.newImports([old, s1], [A.sessionFromEntry(entry, 'x2'), A.sessionFromEntry({ ...entry, date: '2026-11-22' }, 'x3'), A.sessionFromEntry({ ...entry, date: '2026-11-22' }, 'x4')]);
+  eq(add.map((x) => x.id), ['x3'], 'newImports: lo ya importado y lo repetido se salta');
+  // store.importSessions / putSession: no borra nada.
+  const storeJs = ts.transpileModule(fs.readFileSync(path.join(ROOT, 'app/src/store.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  const mem = new Map();
+  const AS = { getItem: async (k) => (mem.has(k) ? mem.get(k) : null), setItem: async (k, v) => void mem.set(k, v), removeItem: async (k) => void mem.delete(k) };
+  const stubs = {
+    '@react-native-async-storage/async-storage': { __esModule: true, default: AS },
+    './lib/merged-ids': { currentExerciseId: (id) => id },
+    './lib/sessionPhotos': { deletePhotos: async () => {}, deleteAllPhotos: async () => {}, exportPhotos: async () => ({}), importPhotos: async () => 0 },
+    './lib/homePhoto': { loadHomePhoto: async () => null, saveHomePhoto: async () => {} },
+    './lib/appSession': A,
+  };
+  const sm = { exports: {} };
+  new Function('module', 'exports', 'require', storeJs)(sm, sm.exports, (n) => stubs[n]);
+  const S = sm.exports;
+  await S.store.addSession(old);
+  const added = await S.store.importSessions([A.sessionFromEntry(entry, 'i1'), A.sessionFromEntry(entry, 'i2')]);
+  const again = await S.store.importSessions([A.sessionFromEntry(entry, 'i3')]);
+  eq([added.length, again.length, (await S.store.sessions()).length], [1, 0, 2], 'importSessions: añade sin borrar el historial y sin duplicados');
+  await S.store.putSession({ ...old, duration_min: 40 });
+  await S.store.putSession({ id: 'n', date: '2026-11-23', exercises: [] });
+  eq([(await S.store.sessions()).length, (await S.store.sessions()).find((x) => x.id === 'o').duration_min], [3, 40], 'putSession: sustituye por id (Extra mile) o añade');
+  await S.store.deleteSession('i1');
+  eq((await S.store.sessions()).map((x) => x.id).sort(), ['n', 'o'], 'borrar un entreno concreto deja el resto');
 }
 
 // ------------------------------------------------------------- typecheck

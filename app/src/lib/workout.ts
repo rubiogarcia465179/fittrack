@@ -7,8 +7,11 @@
  *   - Reemplazo de ejercicios con equipamiento ocupado: mismas fibras,
  *     patrón similar, respetando el modo y sin reutilizar peso ciegamente.
  *
- * No hay azar: la selección es determinista (relevancia → nivel → nombre),
- * lo que hace los tests estables y el resultado predecible para el usuario.
+ * Sin `seed`, la selección es determinista (relevancia → nivel → nombre):
+ * tests estables. Con `seed` (R-184, la app y la web lo pasan) entra la
+ * VARIEDAD: un pequeño azar reproducible entre candidatos con sentido y una
+ * penalización a lo que hiciste en las últimas sesiones, para que no salgan
+ * siempre los mismos ejercicios.
  */
 import type { ExerciseRow, Experience, Intensity, Goal } from './types';
 import { oneRm, type SessionLike } from './gym';
@@ -246,6 +249,39 @@ export function movementKey(e: { name_en: string }): string {
   return words.slice(0, 2).join(' ');
 }
 
+/** Multiarticulares: el primero de cada grupo, para que la sesión tenga sentido. */
+/** Familias de movimiento para "Cambiar" (la primera que aparece en el nombre). */
+const MOVE_FAMILIES: RegExp[] = [/curl/, /pulldown|pull down/, /pullover/, /press/, /\brow/, /raise/, /fly|flye|crossover|pec deck/, /extension/, /squat/, /lunge/, /deadlift/, /pull/, /crunch/, /plank/, /\bdip/, /kickback/, /shrug/];
+/** Tríceps (frente a bíceps) dentro de "brazos". */
+export const TRICEPS_RE = /tricep|dip|skull|french|kickback|pushdown|extension|close-grip|close grip/i;
+/** Variantes de especialista (agarre invertido, pausa, déclive, déficit, Smith…):
+ *  válidas, pero no para abrir un grupo (Jobs, Fase 27). */
+export const VARIANT_RE = /reverse|deficit|decline|pause|smith|zercher|jefferson|guillotine|spoto/i;
+export const COMPOUND_RE = /press|squat|deadlift|\brow|pull(?!over)|chin|\bdip|lunge|step|thrust|bridge|hack/i;
+
+/** Azar reproducible (mulberry32 sobre un hash de la semilla): mismo seed → mismo entreno. */
+export function seededRandom(seed: string | number): () => number {
+  let h = 1779033703 ^ String(seed).length;
+  for (const ch of String(seed)) {
+    h = Math.imul(h ^ ch.charCodeAt(0), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Ids hechos en las `n` sesiones más recientes (recientes primero). */
+export function recentlyDoneIds(sessions: SessionLike[] | null | undefined, n = 2): string[] {
+  const out = new Set<string>();
+  for (const s of (sessions || []).slice(0, n)) for (const ex of s.exercises || []) out.add(ex.exercise_id);
+  return [...out];
+}
+
 export function generateWorkout(opts: {
   groups: string[];
   equipment_mode: EquipmentMode;
@@ -264,6 +300,12 @@ export function generateWorkout(opts: {
   /** Prioridad extra por ejercicio (p. ej. la web: los clásicos con dibujo
    *  real, y entre ellos los multiarticulares primero). */
   prefer?: Record<string, number>;
+  /** R-184: semilla de variedad. Sin ella, determinista. */
+  seed?: string | number;
+  /** Cuánto pesa el azar (por defecto 2,5 puntos de relevancia). */
+  variety?: number;
+  /** Ejercicios de las últimas sesiones: bajan en la lista (rotación). */
+  avoid_ids?: string[];
 }): WorkoutPlan {
   const goals: Goal[] = opts.goals && opts.goals.length ? opts.goals : [opts.goal || 'build_muscle'];
   const goal: Goal = goals[0];
@@ -274,6 +316,10 @@ export function generateWorkout(opts: {
   const recent = new Map((opts.recent || []).map((r) => [r.exercise_id, r]));
   const excluded = new Set(opts.exclude_ids || []);
   const prefer = opts.prefer || {};
+  const rnd = opts.seed != null ? seededRandom(opts.seed) : null;
+  const jitter = new Map<string, number>();
+  const avoid = new Set(opts.avoid_ids || []);
+  const amp = opts.variety ?? 2.5;
 
   const pool = opts.exercises.filter(
     (e) => groups.includes(e.muscle_group) && fitsMode(e, opts.equipment_mode) && !excluded.has(e.id),
@@ -286,10 +332,13 @@ export function generateWorkout(opts: {
     arr.push(e);
     byGroup.set(e.muscle_group, arr);
   }
+  if (rnd) for (const e of pool) jitter.set(e.id, rnd() * amp);
   const rank = (e: ExerciseRow) =>
     (prefer[e.id] || 0) +
     (bench.has(e.id) ? 2 : 0) +
-    (recent.has(e.id) ? 1 : 0) +
+    // Con variedad, lo de las últimas sesiones cede el sitio (rotación);
+    // sin ella, la continuidad del historial suma como siempre.
+    (rnd ? (avoid.has(e.id) ? -2.5 : 0) + (jitter.get(e.id) || 0) : recent.has(e.id) ? 1 : 0) +
     // El modo elegido manda: en "mancuernas" prioriza mancuernas por encima
     // del matiz de nivel (el usuario pidió ese material).
     (opts.equipment_mode === 'dumbbells' && e.equipment === 'dumbbell' ? 1 : 0) +
@@ -297,7 +346,13 @@ export function generateWorkout(opts: {
   const picked: ExerciseRow[] = [];
   const seen = new Set<string>(); // un mismo movimiento no se repite en la sesión
   for (const g of groups) {
-    const arr = (byGroup.get(g) || []).sort((a, b) => rank(b) - rank(a) || a.name_en.localeCompare(b.name_en));
+    let arr = (byGroup.get(g) || []).sort((a, b) => rank(b) - rank(a) || a.name_en.localeCompare(b.name_en));
+    // Con variedad, el primero del grupo es un multiarticular (press, remo,
+    // sentadilla…): variado, pero con sentido.
+    if (rnd && g !== 'core' && g !== 'cardio') {
+      const ci = arr.findIndex((e) => COMPOUND_RE.test(e.name_en) && !VARIANT_RE.test(e.name_en));
+      if (ci > 0) arr = [arr[ci], ...arr.slice(0, ci), ...arr.slice(ci + 1)];
+    }
     let n = 0;
     // Con "abs", tres de core (no dos).
     const cap = abs && g === 'core' ? 3 : 2;
@@ -393,9 +448,12 @@ export function suggestAlternatives(
     reps?: number;
     exclude?: string[];
     limit?: number;
+    /** R-184: ejercicios de las últimas sesiones bajan (variedad). */
+    avoid?: string[];
   },
 ): ExerciseRow[] {
   if (!original) return [];
+  const avoid = new Set(opts.avoid || []);
   const excluded = new Set([...(opts.exclude || []), original.id]);
   const bench = new Set((opts.benchmarks || []).map((b) => b.exercise_id));
   const recent = new Set((opts.recent || []).map((r) => r.exercise_id));
@@ -415,13 +473,38 @@ export function suggestAlternatives(
       if (e.level === original.level) score += 1;
       if (bench.has(e.id)) score += 1; // prefiere lo que el usuario ya domina
       if (recent.has(e.id)) score += 0.5;
-      const a = original.name_en.split(/[\s,]+/);
-      const b = e.name_en.split(/[\s,]+/);
-      score += a.filter((w) => w.length > 3 && b.includes(w)).length * 0.5;
+      if (avoid.has(e.id)) score -= 1.5;
+      // Mismo tipo: un press por otro multiarticular, una apertura por un aislamiento.
+      score += COMPOUND_RE.test(e.name_en) === COMPOUND_RE.test(original.name_en) ? 2 : -2;
+      // Las variantes de especialista, detrás de las de siempre.
+      if (VARIANT_RE.test(e.name_en) && !VARIANT_RE.test(original.name_en)) score -= 1;
+      // Brazos: tríceps por tríceps y bíceps por bíceps (no un curl por un press cerrado).
+      if (original.muscle_group === 'arms') score += TRICEPS_RE.test(e.name_en) === TRICEPS_RE.test(original.name_en) ? 4 : -4;
+      // Palabras en común sin plural ("Hammer Curls" ~ "Biceps Curl"): un curl por otro curl.
+      const stem = (x: string) => x.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3).map((w) => w.replace(/s$/, ''));
+      const b = new Set(stem(e.name_en));
+      score += stem(original.name_en).filter((w) => !MOVE_STOP.has(w) && b.has(w)).length * 1.5;
+      // Misma familia de movimiento aunque el nombre vaya junto ("Hammercurls" ~ "Biceps Curl").
+      const fam = (x: string) => MOVE_FAMILIES.find((f) => f.test(x.toLowerCase()));
+      const fo = fam(original.name_en);
+      if (fo && fam(e.name_en) === fo) score += 2.5;
       return { e, score };
     })
     .sort((x, y) => y.score - x.score || x.e.name_en.localeCompare(y.e.name_en));
   return scored.slice(0, opts.limit ?? 3).map((s) => s.e);
+}
+
+/**
+ * ¿Sirve `e` en lugar de `original`? (R-185, búsqueda manual al cambiar)
+ *   same  → mismo grupo muscular y encaja con tu material: sirve.
+ *   other → encaja con tu material pero trabaja otro grupo.
+ *   gear  → necesita material que no tienes en este modo.
+ */
+export type ExerciseFit = 'same' | 'other' | 'gear';
+export function exerciseFit(original: ExerciseRow | null | undefined, e: ExerciseRow, mode: EquipmentMode): ExerciseFit {
+  if (!fitsMode(e, mode)) return 'gear';
+  if (original && e.muscle_group !== original.muscle_group) return 'other';
+  return 'same';
 }
 
 /**

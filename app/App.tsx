@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  Platform,
-  AccessibilityInfo,
-} from 'react-native';
+import { View, Text, Pressable, StyleSheet, AccessibilityInfo } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 // SafeAreaView de react-native está obsoleto: se usa react-native-safe-area-context.
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -15,40 +8,47 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LANG_KEY, type Lang, setLanguage } from './src/i18n';
 import { loadExercises, type Exercise } from './src/data';
 import { store, backupFileName, type Backup, type Session, type BenchmarkRef, type Profile } from './src/store';
-import { sortByDate, uid, todayISO } from './src/lib/gym';
+import { sortByDate, uid, todayISO, normalizeSession, latestWeight } from './src/lib/gym';
 import { ThemeProvider, useTheme } from './src/theme-context';
 import { RADII, THEME_IDS, type ThemeId } from './src/theme';
 import { COUNTRY_BY_CODE, type CountryCode } from './src/theme-flags';
-import { newActiveSession, type ActiveSession, type ActiveDraftExercise } from './src/lib/session';
-import { generateWorkout, recentRows, weightForExercise, type WorkoutPlan } from './src/lib/workout';
+import { isBodyweightExercise, recentRows, weightForExercise } from './src/lib/workout';
 import { effectiveRecords, recordsAsBenchmarks, BENCHMARK_TEST } from './src/lib/records';
-import { progressionFor } from './src/lib/progression';
-import { stepWeight } from './src/lib/plates';
-import type { Goal, Intensity } from './src/lib/types';
-import { QuickStartSheet, type QuickStartOptions } from './src/components/QuickStartSheet';
+import { benchmarkEntries } from './src/lib/session-save';
+import { benchmarksFromBench, benchmarksFromHistory } from './src/lib/benchEstimate';
+import { snapPlan } from './src/lib/plates';
+import { startSession, type WsState } from './src/lib/webSession';
+import { wsExercises, wsMinutes } from './src/lib/appSession';
 import TabIcon from './src/components/TabIcon';
 import { Gradient } from './src/components/Gradient';
-import DashboardScreen from './src/screens/DashboardScreen';
+import { AppPlanner, focusFromGroups } from './src/web/WebPlanner';
+import { HomeBelow } from './src/components/HomeBelow';
 import LibraryScreen from './src/screens/LibraryScreen';
 import { ExerciseHowTo } from './src/components/ExerciseHowTo';
-import SessionScreen from './src/screens/SessionScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
-import SessionStartScreen from './src/screens/SessionStartScreen';
 import { loadFonts, MONT } from './src/lib/fonts';
-import { nextSplit, mondayPushSkipped } from './src/lib/nextSplit';
+import { nextSplit } from './src/lib/nextSplit';
 import { BackBar } from './src/components/BackBar';
 import { saveHomePhoto } from './src/lib/homePhoto';
 import { saveBackupFile } from './src/lib/backupFile';
 import { cancelRestAlert } from './src/lib/restAlert';
 import { currentExerciseId } from './src/lib/merged-ids';
 
-// 3 pestañas (Inicio · Entrenar · Perfil). Historial y Ejercicios se abren
-// desde Inicio como pantallas con "atrás" (no son pestañas).
-type Tab = 'dashboard' | 'library' | 'session' | 'history' | 'profile';
-const TABS: Tab[] = ['dashboard', 'session', 'profile'];
-const ACTIVE_KEY = 'fittrack.active.v1';
-const QS_KEY = 'fittrack.quickstart.v1';
+// R-190: 2 pestañas (Inicio · Perfil). Inicio = la pantalla de la web +
+// calendario; la sesión ocupa toda la pantalla (como en la web, sin barra).
+// Historial y Ejercicios se abren desde Inicio como pantallas con "atrás".
+type Tab = 'dashboard' | 'library' | 'history' | 'profile';
+const TABS: Tab[] = ['dashboard', 'profile'];
+/** Sesión en curso (la de la web) + tipo + id con el que se guarda. */
+const ACTIVE_KEY = 'fittrack.wsactive.v1';
+/** Formato anterior (pantalla de sesión vieja): se descarta al arrancar. */
+const OLD_ACTIVE_KEY = 'fittrack.active.v1';
+export interface AppActive {
+  ws: WsState;
+  kind: 'training' | 'benchmark';
+  id: string;
+}
 const THEME_KEY = 'fittrack.theme.v1';
 const NAT_KEY = 'fittrack.nationality.v1';
 const FLAG_KEY = 'fittrack.themeflag.v1';
@@ -57,8 +57,8 @@ export default function App() {
   // La sesión activa ES la fuente del tema: debe vivir por encima del
   // ThemeProvider, así que App mantiene el estado y Root (dentro del
   // provider) dibuja la UI.
-  const [active, setActive] = useState<ActiveSession | null>(null);
-  const persistActive = (a: ActiveSession | null) => {
+  const [active, setActive] = useState<AppActive | null>(null);
+  const persistActive = (a: AppActive | null) => {
     setActive(a);
     if (a) void AsyncStorage.setItem(ACTIVE_KEY, JSON.stringify(a));
     else {
@@ -125,13 +125,9 @@ function Root({
   setTab,
   themeId,
   onPickTheme,
-  nationality,
-  onPickNationality,
-  useFlag,
-  onToggleFlag,
 }: {
-  active: ActiveSession | null;
-  persistActive: (a: ActiveSession | null) => void;
+  active: AppActive | null;
+  persistActive: (a: AppActive | null) => void;
   tab: Tab;
   setTab: (t: Tab) => void;
   themeId: ThemeId;
@@ -154,16 +150,15 @@ function Root({
   const [histDate, setHistDate] = useState<string | null>(null);
   const [lng, setLng] = useState<Lang>('es');
   const [exercises] = useState<Exercise[]>(() => loadExercises());
+  const byId = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [benchmarks, setBenchmarks] = useState<BenchmarkRef[]>([]);
-  // Perfil (datos fijos): el asistente lo usa como valores por defecto.
   const [profile, setProfile] = useState<Profile | null>(null);
   useEffect(() => {
     void store.profile().then(setProfile);
   }, []);
   const [detailId, setDetailId] = useState<string | null>(null);
-  // Feedback de éxito que sobrevive a que el guardado descarta la pantalla
-  // (Task 1: la acción de guardar SIEMPRE deja constancia visible).
+  // Aviso breve que sobrevive a cambiar de pantalla.
   const [toast, setToast] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flash = (msg: string) => {
@@ -173,7 +168,7 @@ function Root({
     toastTimer.current = setTimeout(() => setToast(''), 2800);
   };
 
-  // Carga inicial: sesiones + benchmarks + sesión activa persistida + idioma.
+  // Carga inicial: sesiones + marcas + sesión en curso + idioma.
   useEffect(() => {
     (async () => {
       const [ss, bm, act, saved] = await Promise.all([
@@ -182,18 +177,15 @@ function Root({
         AsyncStorage.getItem(ACTIVE_KEY),
         AsyncStorage.getItem(LANG_KEY),
       ]);
+      void AsyncStorage.removeItem(OLD_ACTIVE_KEY);
       setSessions(sortByDate(ss));
       setBenchmarks(bm);
       if (act) {
         try {
-          const a = JSON.parse(act) as ActiveSession;
-          if (a && Array.isArray(a.draft)) {
-            // Ejercicios fusionados (R-119): el entreno en curso sigue al que queda.
-            const seen = new Set<string>();
-            a.draft = a.draft
-              .map((d) => ({ ...d, exercise_id: currentExerciseId(d.exercise_id) }))
-              .filter((d) => (seen.has(d.exercise_id) ? false : (seen.add(d.exercise_id), true)));
-            a.postponed = (a.postponed || []).map((x) => ({ ...x, exercise_id: currentExerciseId(x.exercise_id) }));
+          const a = JSON.parse(act) as AppActive;
+          if (a && a.ws && Array.isArray(a.ws.ex) && a.id) {
+            // Ejercicios fusionados (R-119): la sesión sigue al que queda.
+            a.ws.ex = a.ws.ex.map((x) => ({ ...x, id: currentExerciseId(x.id) }));
             persistActive(a);
           }
         } catch {
@@ -214,173 +206,112 @@ function Root({
     void AsyncStorage.setItem(LANG_KEY, l);
   };
 
-  // Plan generado -> entrenamiento activo (tareas 2/3A/4 + R-17).
-  const startWorkout = (
-    plan: WorkoutPlan,
-    type: 'training' | 'benchmark',
-    opts: { intensity?: Intensity; energy?: number } = {},
-  ) => {
-    const today = todayISO();
-    const draft: ActiveDraftExercise[] = plan.exercises.map((x) => {
-      const ex = exercises.find((e) => e.id === x.exercise_id);
-      const cardio = ex?.muscle_group === 'cardio';
-      // Progresión (B): con histórico manda lo que levantaste de verdad. Si
-      // completaste todas las reps, +2,5 kg; con energía baja, el mismo peso.
-      // Cansadísimo (R-168): la rampa ligera manda; sin progresión hoy.
-      const prog = cardio || type === 'benchmark' || plan.tired
-        ? null
-        : progressionFor(x.exercise_id, sessions, x.reps, today, (kg) => stepWeight(ex?.equipment, kg, 1, ex?.name_en));
-      const easy = opts.intensity === 'low';
-      const w = prog ? (easy ? prog.from : prog.to) : x.recommended_weight_kg;
-      return {
-        exercise_id: x.exercise_id,
-        // Cardio (Fase 12) se registra por tiempo: un bloque de 20 min moderados.
-        sets: cardio
-          ? [{ reps: 0, weight_kg: 0, duration_min: 20, intensity: 'moderate' as const }]
-          : Array.from({ length: x.sets }, () => ({ reps: x.reps, weight_kg: w })),
-        equipment_status: 'available' as const,
-        rest_after: x.rest_sec,
-        ...(prog && !easy ? { progress: prog } : {}),
-      };
-    });
-    // Marcas efectivas (test + mejores series): sirven para pesos y récords en directo.
-    const a = newActiveSession({ type, equipment_mode: plan.equipment_mode, benchmarks: effBench }, todayISO, uid);
-    a.draft = draft;
-    if (opts.energy) a.energy = opts.energy;
-    persistActive(a);
-  };
-
-  // R-14: sesión en blanco (el usuario añade los ejercicios a mano).
-  const startManualSession = () => {
-    const a = newActiveSession({ type: 'training', equipment_mode: 'full_gym', benchmarks: effBench }, todayISO, uid);
-    a.draft = [];
-    persistActive(a);
-  };
-
-  // Main → "Empezar sesión": UN toque. Entreno recomendado con el objetivo y
-  // nivel del Perfil, para el bloque de grupos que hace más tiempo que no
-  // entrenas (empuje / tirón / pierna). Sin pasos intermedios.
-  // "Empezar sesión" abre primero la hoja (tiempo · intensidad · energía ·
-  // objetivo); "Continuar al entreno" genera el plan. Se recuerda la última
-  // elección (AsyncStorage) y, si no hay, se parte del Perfil.
-  const [qsOpen, setQsOpen] = useState(false);
-  const [qs, setQs] = useState<QuickStartOptions>({ duration: 45, intensity: 'moderate', energy: 'normal', goals: ['build_muscle'] });
-  useEffect(() => {
-    void AsyncStorage.getItem(QS_KEY).then((raw) => {
-      if (raw) {
-        try {
-          // Antes se guardaba un solo objetivo (`goal`): pasa a la lista.
-          const v = JSON.parse(raw) as Partial<QuickStartOptions> & { goal?: Goal };
-          if (!v.goals?.length) v.goals = [v.goal || profile?.goal || 'build_muscle'];
-          delete v.goal;
-          setQs((q) => ({ ...q, ...v }));
-          return;
-        } catch {
-          /* datos corruptos: se ignoran */
-        }
-      }
-      if (profile?.goal) setQs((q) => ({ ...q, goals: [profile.goal as Goal] }));
-    });
-  }, [profile?.goal]);
-  // "Hoy toca": propuesta por defecto + "Cambiar" (un toque, sin menús).
-  const [splitSkip, setSplitSkip] = useState(0);
-  const todaySplit = useMemo(
-    () => nextSplit(sessions, new Map(exercises.map((e) => [e.id, e.muscle_group])), splitSkip),
-    [sessions, exercises, splitSkip],
-  );
-  const openQuickStart = () => {
-    if (active) {
-      setTab('session');
-      return;
-    }
-    setQsOpen(true);
-  };
-
-  /** La hoja trabaja sobre una copia: solo "Continuar" aplica y guarda la elección. */
-  const quickStart = (qs: QuickStartOptions) => {
-    setQs(qs);
-    setQsOpen(false);
-    void AsyncStorage.setItem(QS_KEY, JSON.stringify(qs));
-    // Energía baja → un nivel menos de intensidad (nunca por debajo de suave).
-    const order: Intensity[] = ['low', 'moderate', 'high'];
-    const intensity = qs.energy === 'low' || qs.energy === 'exhausted' ? order[Math.max(0, order.indexOf(qs.intensity) - 1)] : qs.intensity;
-    const split = todaySplit;
-    setSplitSkip(0);
-    const plan = generateWorkout({
-      groups: split,
-      equipment_mode: 'full_gym',
-      duration_min: qs.duration,
-      experience: profile?.experience || 'intermediate',
-      intensity,
-      goals: qs.goals,
-      tired: qs.energy === 'exhausted',
-      benchmarks: effBench,
-      exercises,
-      recent: recentRows(sessions),
-    });
-    // Energía de la hoja de inicio → escala 1–5 de la valoración (no se repregunta).
-    const energy = qs.energy === 'exhausted' ? 1 : qs.energy === 'low' ? 2 : qs.energy === 'high' ? 4 : 3;
-    startWorkout(plan, 'training', { intensity, energy });
-    setTab('session');
-  };
-
   // Marcas efectivas: test de marcas + mejores series de las sesiones.
-  const isCardioId = (id: string) => exercises.find((e) => e.id === id)?.muscle_group === 'cardio';
+  const isCardioId = (id: string) => byId.get(id)?.muscle_group === 'cardio';
   const effBench = useMemo(
     () => recordsAsBenchmarks(effectiveRecords(sessions, benchmarks, isCardioId)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sessions, benchmarks, exercises],
   );
+  // Lo que toca hoy: el bloque que hace más tiempo que no entrenas.
+  const todaySplit = useMemo(
+    () => nextSplit(sessions, new Map(exercises.map((e) => [e.id, e.muscle_group])), 0),
+    [sessions, exercises],
+  );
 
-  // "Establecer marcas" (desde Perfil): sesión benchmark con los 5 clásicos
-  // (BENCHMARK_TEST). Cada uno: calentamiento ligero (10 reps al 60 %) +
-  // serie de test (8 reps al peso recomendado). Al guardar, el 1RM estimado
-  // de cada ejercicio pasa a ser la marca.
-  const startBenchmark = () => {
-    if (active) {
-      setTab('session');
+  const onActive = (ws: WsState | null, kind: 'training' | 'benchmark' = 'training') => {
+    if (!ws) {
+      persistActive(null);
+      setTab('dashboard');
       return;
     }
-    const ids = BENCHMARK_TEST;
-    const recent = recentRows(sessions);
-    const round25 = (v: number) => Math.max(0, Math.round(v / 2.5) * 2.5);
-    const draft: ActiveDraftExercise[] = ids
-      .map((id) => exercises.find((e) => e.id === id))
-      .filter((e): e is Exercise => !!e)
-      .map((e) => {
-        const w = weightForExercise(e, { benchmarks: effBench, recent, reps: 8 })?.weight_kg ?? 0;
-        return {
-          exercise_id: e.id,
-          sets: [
-            { reps: 10, weight_kg: round25(w * 0.6) },
-            // "Tantas como puedas": las reps las apunta el usuario (nada supuesto).
-            { reps: 0, weight_kg: w },
-          ],
-          equipment_status: 'available' as const,
-          rest_after: 120,
-        };
-      });
-    const a = newActiveSession({ type: 'benchmark', equipment_mode: 'full_gym', benchmarks: effBench }, todayISO, uid);
-    a.draft = draft;
-    persistActive(a);
-    setTab('session');
+    persistActive({ ws, kind, id: active && active.ws.started === ws.started ? active.id : uid() });
   };
 
-  const handleSaved = (s: Session) => {
-    setSessions((prev) => sortByDate([s, ...prev]));
-    // Al guardar, el entrenamiento activo termina: de vuelta al modo normal.
-    persistActive(null);
-    flash(t(s.type === 'benchmark' ? 'bench_saved' : 'sess_saved'));
-    // El orgullo cae donde vive el progreso: Inicio (día marcado, marcas al día).
-    setTab('dashboard');
-    if (s.type === 'benchmark') {
-      void store.benchmarks().then(setBenchmarks);
+  /** Sesión terminada → historial (la "Extra mile" la vuelve a guardar con el mismo id). */
+  const onFinished = async (ws: WsState, kind: 'training' | 'benchmark'): Promise<number> => {
+    const exs = wsExercises(ws);
+    let list = sessions;
+    if (exs.length) {
+      const prof = await store.profile();
+      const lastW = (prof.weight_entries || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0]?.value ?? 0;
+      const bodyWeight = latestWeight(sessions) || lastW;
+      const id = active?.id || uid();
+      const prev = sessions.find((x) => x.id === id);
+      const s = normalizeSession({
+        id,
+        date: prev?.date || todayISO(),
+        type: kind,
+        exercises: exs,
+        duration_min: wsMinutes(ws, Date.now()),
+        body_weight_kg: bodyWeight > 0 ? bodyWeight : null,
+        extra_mile: ws.ex.some((x) => x.extra && x.sets.some((y) => y.done_at)) || undefined,
+        created_at: prev?.created_at || new Date().toISOString(),
+      }) as Session;
+      await store.putSession(s);
+      list = sortByDate([s, ...sessions.filter((x) => x.id !== id)]);
+      setSessions(list);
+      if (kind === 'benchmark') {
+        const entries = benchmarkEntries(exs, {});
+        if (entries.length) await store.setBenchmarks(entries);
+        void store.benchmarks().then(setBenchmarks);
+      }
     }
+    // Racha "Extra mile": sesiones seguidas (desde la última) con la milla extra.
+    let n = 0;
+    for (const x of list.filter((y) => y.type !== 'benchmark')) {
+      if (!x.extra_mile) break;
+      n++;
+    }
+    return n;
+  };
+
+  // Test de marcas (la sesión que estima tus pesos): los 5 clásicos, cada uno
+  // con calentamiento (10 reps al 60 %) + serie de test (8 reps al peso
+  // recomendado; se ajustan las reps hechas). Misma pantalla que la web.
+  const startBenchmark = () => {
+    if (active) return;
+    const recent = recentRows(sessions);
+    // Pesos del test: tu historial (y marcas) como en Inicio; sin nada, lo más
+    // prudente (barra vacía en la banca) y se ajusta en la sesión. Nunca 0 kg.
+    const filled = benchmarksFromHistory(effBench, exercises, isBodyweightExercise);
+    const testBench = filled.length ? filled : benchmarksFromBench(20, exercises, isBodyweightExercise);
+    const rows = BENCHMARK_TEST.map((id) => byId.get(id))
+      .filter((e): e is Exercise => !!e)
+      .map((e) => ({
+        exercise_id: e.id,
+        sets: 2,
+        reps: 8,
+        rest_sec: 120,
+        recommended_weight_kg: weightForExercise(e, { benchmarks: testBench, recent, reps: 8 })?.weight_kg ?? 0,
+      }));
+    const snapped = snapPlan(rows, (id) => byId.get(id));
+    const ws = startSession(
+      snapped,
+      (id) => {
+        const e = byId.get(id);
+        return { cardio: e?.muscle_group === 'cardio', bodyweight: !e || isBodyweightExercise(e) };
+      },
+      20,
+      Date.now(),
+    );
+    // Calentamiento: la primera serie, 10 reps con el 60 % (peso estándar).
+    ws.ex = ws.ex.map((x, i) => {
+      const warm = snapPlan([{ ...snapped[i], recommended_weight_kg: snapped[i].recommended_weight_kg * 0.6 }], (id) => byId.get(id))[0].recommended_weight_kg;
+      return { ...x, sets: x.sets.map((y, j) => (j === 0 ? { ...y, reps: 10, kg: x.bodyweight ? 0 : warm } : y)) };
+    });
+    persistActive({ ws, kind: 'benchmark', id: uid() });
+    setTab('dashboard');
   };
 
   const handleDeleted = async (id: string) => {
     await store.deleteSession(id);
     setSessions((prev) => prev.filter((s) => s.id !== id));
+  };
+  // R-190: entrenos de la web añadidos al historial (sin borrar nada).
+  const handleImported = (added: Session[]) => {
+    if (!added.length) return;
+    setSessions((prev) => sortByDate([...added, ...prev]));
   };
   // Copia de seguridad completa a un archivo y su restauración (Fase 16).
   const handleBackup = async () => saveBackupFile(backupFileName(), await store.backupJson());
@@ -405,19 +336,12 @@ function Root({
     });
   };
 
-
   const openExercise = (id: string) => setDetailId(id);
   const detail = detailId ? exercises.find((e) => e.id === detailId) || exercises[0] : null;
-  const handleDiscard = (quiet?: boolean) => {
-    persistActive(null);
-    if (!quiet) flash(t('sess_discarded'));
-    setTab('dashboard');
-  };
-
-  // Fondo premium: la sesión activa pinta un degradado navy profundo en
-  // TODA la app (reconocible al instante); la pestaña Perfil usa un crema
-  // sutil. El resto usa el color plano de la paleta.
   const bgColors = GRADIENT.bg;
+  // Con una sesión en curso, la pantalla entera es para entrenar (como en la web).
+  const showTabs = !active;
+  const screen: Tab = active ? 'dashboard' : tab;
 
   return (
     <SafeAreaView
@@ -425,16 +349,12 @@ function Root({
         styles.safe,
         {
           backgroundColor: p.bg,
-          // R-19: familia global. En web se hereda a todo el texto por CSS.
           fontFamily: fontReady ? MONT : 'system',
         } as any,
       ]}
     >
       {bgColors ? <Gradient colors={bgColors} style={styles.appBg} /> : null}
       <StatusBar style={p.statusBar} />
-      {/* Sin barra de marca global: como en las apps de iPhone, cada pantalla
-          abre con su propio título grande. El idioma vive en Perfil. */}
-
       <View style={styles.body}>
         {toast ? (
           <View style={[styles.appToast, { backgroundColor: p.card, borderColor: p.border }]}>
@@ -443,46 +363,35 @@ function Root({
         ) : null}
         <View style={styles.wideWrap}>
           <View style={styles.wideInner}>
-            {tab === 'dashboard' ? (
-              <DashboardScreen
-                exercises={exercises}
+            {screen === 'dashboard' ? (
+              <AppPlanner
                 sessions={sessions}
-                benchmarks={benchmarks}
-                activeWorkout={active != null}
-                onStartSession={openQuickStart}
-                todayGroups={todaySplit}
-                todayMeta={`${qs.goals.map((g) => t(`goal_${g}`)).join(' + ')} · ${qs.duration} min`}
-                mondayNote={splitSkip === 0 && sessions.length > 0 && /* primer arranque: un solo mensaje */ mondayPushSkipped(sessions, new Map(exercises.map((e) => [e.id, e.muscle_group])))}
-                onChangeSplit={() => setSplitSkip((n) => n + 1)}
-                onOpenHistory={(d) => {
-                  setHistDate(d || null);
-                  setTab('history');
-                }}
-                onOpenLibrary={() => setTab('library')}
-                onStartBenchmark={startBenchmark}
+                benchmarks={effBench}
+                level={profile?.experience ?? null}
+                initialFocus={focusFromGroups(todaySplit)}
+                active={active ? { ws: active.ws, kind: active.kind } : null}
+                onActive={onActive}
+                onFinished={onFinished}
+                below={
+                  <HomeBelow
+                    exercises={exercises}
+                    sessions={sessions}
+                    benchmarks={effBench}
+                    onOpenHistory={(d) => {
+                      setHistDate(d || null);
+                      setTab('history');
+                    }}
+                    onOpenLibrary={() => setTab('library')}
+                    onStartBenchmark={startBenchmark}
+                  />
+                }
               />
-            ) : tab === 'library' ? (
+            ) : screen === 'library' ? (
               <View style={{ flex: 1 }}>
                 <BackBar label={t('nav_dashboard')} onBack={() => setTab('dashboard')} />
                 <LibraryScreen exercises={exercises} onOpenExercise={openExercise} />
               </View>
-            ) : tab === 'session' ? (
-              active ? (
-                <SessionScreen
-                  exercises={exercises}
-                  sessions={sessions}
-                  session={active}
-                  onSessionChange={persistActive}
-                  onSaved={handleSaved}
-                  onDiscard={handleDiscard}
-                />
-              ) : (
-                <SessionStartScreen
-                  onRecommend={() => setQsOpen(true)}
-                  onManual={startManualSession}
-                />
-              )
-            ) : tab === 'history' ? (
+            ) : screen === 'history' ? (
               <View style={{ flex: 1 }}>
                 <BackBar label={t('nav_dashboard')} onBack={() => setTab('dashboard')} />
                 <HistoryScreen
@@ -491,7 +400,11 @@ function Root({
                   onDeleted={handleDeleted}
                   onUpdated={(ns) => setSessions((list) => list.map((x) => (x.id === ns.id ? ns : x)))}
                   onOpenExercise={openExercise}
-                  onStartSession={openQuickStart}
+                  onStartSession={() => setTab('dashboard')}
+                  onImported={(added) => {
+                    handleImported(added);
+                    if (added.length) flash(t('wa_imported', { count: added.length }));
+                  }}
                   focusDate={histDate}
                   onClearFocus={() => setHistDate(null)}
                 />
@@ -515,15 +428,13 @@ function Root({
         </View>
       </View>
 
-      {/* Barra inferior estilo X (iOS): ancho completo, negra, línea fina
-          arriba, solo iconos (el nombre va en accessibilityLabel). El activo
-          en blanco; el resto en gris. */}
+      {/* Barra inferior estilo X: solo iconos (el nombre va en accessibilityLabel). */}
+      {showTabs ? (
       <View
         accessibilityRole="tablist"
         style={[styles.tabbar, { backgroundColor: p.tabBarBg, borderTopColor: p.border }]}
       >
         {TABS.map((tb) => {
-          // Historial/Ejercicios cuelgan de Inicio: Inicio sigue marcado.
           const isActive = !detail && (tab === tb || (tb === 'dashboard' && (tab === 'history' || tab === 'library')));
           const label = t(`nav_${tb}`);
           return (
@@ -540,17 +451,13 @@ function Root({
             >
               <View style={styles.tabIconWrap} accessibilityElementsHidden>
                 <TabIcon name={tb} color={p.text} bg={p.tabBarBg} active={isActive} />
-                {tb === 'session' && active ? <View style={[styles.activeDot, { backgroundColor: p.accent, borderColor: p.bg }]} /> : null}
               </View>
             </Pressable>
           );
         })}
       </View>
-      {/* Un ejercicio se ve siempre igual: la hoja "¿Cómo se hace?" (R-118). */}
-      {detail ? <ExerciseHowTo exercise={detail} onClose={() => setDetailId(null)} /> : null}
-      {qsOpen ? (
-        <QuickStartSheet value={qs} onCancel={() => setQsOpen(false)} onContinue={quickStart} />
       ) : null}
+      {detail ? <ExerciseHowTo exercise={detail} onClose={() => setDetailId(null)} /> : null}
     </SafeAreaView>
   );
 }

@@ -59,6 +59,8 @@ import { moveItem, nextPendingIndex, otherPending, pendingFrom, positionOf, rest
 import { ChangeSheet } from '../components/ChangeSheet';
 import {
   suggestAlternatives,
+  exerciseFit,
+  recentlyDoneIds,
   isBodyweightExercise,
   suggestNextExercise,
   weightForExercise,
@@ -753,10 +755,29 @@ export default function SessionScreen({
       intensity: 'moderate',
       exclude: [...draft.map((x) => x.exercise_id), ...postponed.map((x) => x.exercise_id)],
       recent,
-      limit: 3,
+      // R-184: 1 recomendada + 3 opciones + "Ver más"; lo de las últimas sesiones baja.
+      avoid: recentlyDoneIds(sessions, 4),
+      limit: 12,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [changeOpen, currentId, exercises, draft, postponed, recent]);
+  /** R-185: "O elígelo tú" — cualquier ejercicio de la base, en cualquier idioma. */
+  const changeSearch = (query: string) => {
+    const cur = currentId ? byId.get(currentId) : null;
+    const taken = new Set([...draft.map((x) => x.exercise_id), ...postponed.map((x) => x.exercise_id)]);
+    const order = { same: 0, other: 1, gear: 2 } as const;
+    return searchExercises(exercises, query)
+      .filter((e) => !taken.has(e.id))
+      .map((e, i) => ({ e, i, fit: exerciseFit(cur, e, session.equipment_mode) }))
+      .sort((a, b) => order[a.fit] - order[b.fit] || a.i - b.i)
+      .map(({ e, fit }) => ({ id: e.id, group: e.muscle_group, name: nameOf(e), sub: '', fit }));
+  };
+  /** R-188: abre "Cambiar" para un ejercicio concreto (el siguiente, desde el descanso). */
+  const openChangeFor = (id: string) => {
+    const i = draft.findIndex((x) => x.exercise_id === id);
+    if (i >= 0 && i !== currentIndex) setCurrentIndex(i);
+    setChangeOpen(true);
+  };
   /** Sustituye el actual por `altId` con SU peso; lo hecho del original se queda. */
   const swapCurrent = (altId: string) => {
     const cur = draft[currentIndex];
@@ -2150,10 +2171,12 @@ export default function SessionScreen({
             done: x.sets.length > 0 && x.sets.every((y) => y.done),
             current: i === currentIndex,
           }))}
+          search={changeSearch}
           onSwap={swapCurrent}
           onLater={draft.slice(currentIndex + 1).some((x) => x.sets.some((y) => !y.done)) ? laterCurrent : null}
           onMove={moveExercise}
           onClose={() => setChangeOpen(false)}
+          restLeft={restUntil ? restLeft : undefined}
         />
       ) : null}
       {howToId && byId.get(howToId) ? <ExerciseHowTo exercise={byId.get(howToId)!} onClose={() => setHowToId(null)} hideCredit /> : null}
@@ -2236,7 +2259,14 @@ export default function SessionScreen({
                 style={[styles.restFill, { width: `${Math.max(2, Math.round((restLeft / Math.max(1, restTotal)) * 100))}%` }]}
               />
             </View>
-            <RestPreview compact tip={tip} onHowTo={setHowToId} next={restNext} />
+            <RestPreview
+              compact
+              tip={tip}
+              onHowTo={setHowToId}
+              next={restNext}
+              // R-188: cambiar el siguiente sin parar el descanso.
+              onChange={restNext ? () => openChangeFor(restNext.id) : undefined}
+            />
           </View>
         ) : null}
         {/* Leyenda solo para el guardado: el siguiente ya se ve en la lista. */}

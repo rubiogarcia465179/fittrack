@@ -27,6 +27,17 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
 | Imágenes (Fase 13) | **205/205 ejercicios con 3 dibujos** (156 de Everkinetic + 459 generados por el agente web, R-149); 306 por rehacer (`docs/fotos/DIBUJOS-A-ARREGLAR.md`); cuenta en `docs/fotos/STATUS.md` |
 | Nube | ⏸ en espera |
 
+## Preparación App Store (2026-11-26, WSL, R-189, sin commit)
+- `ios.privacyManifests` añadido a `app/app.json`. `npx expo config` OK (9 entradas del manifiesto), `npx expo export --platform ios` OK, `npx tsc --noEmit` 0 errores, `node tests/run.js` 221/221.
+- Falta (usuario): App Store Connect, `appleId`/`ascAppId`, Netlify, build EAS y prueba en iPhone.
+
+## Última verificación (2026-11-26, WSL, Fase 28 / R-190)
+
+- tsc **0** · tests **229/229** · export app y web (planner) OK · capturas app
+  01–27 **errors none** (revisadas en hojas de contacto) · vídeo 352 fotogramas
+  · capturas web 393/834/1440 **errors none** (la web conserva la pregunta de
+  la banca y su flujo) · **Jobs: SÍ** (v2.0).
+
 ## Fase 13 en curso
 
 - 2026-11-21 (R-149): los 459 huecos llenos con los dibujos del agente web;
@@ -118,6 +129,50 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
   aviso del descanso con el móvil bloqueado (necesita build de desarrollo).
 
 ## Log
+- 2026-11-26 (4) — **Fase 28 / R-190: la app copia la web.** Inicio =
+  `AppPlanner` (la pantalla de la web) con lo que toca hoy marcado (nextSplit)
+  y una frase que lo explica, Cansadísimo, y debajo calendario + Historial ·
+  Ejercicios · Establecer marcas (`HomeBelow`). Sin pregunta de banca: pesos de
+  `recentRows` + `progressionFor` y, para lo no hecho, `benchmarksFromHistory`
+  (banca equivalente = mediana de tus marcas / cociente). Sesión = `WebSession`
+  a pantalla completa (sin barra; 2 pestañas), estado en
+  `fittrack.wsactive.v1` (el formato viejo se descarta), guardado con
+  `store.putSession` (la Extra mile re-guarda con el mismo id), aviso de
+  descanso con `restAlert`, compartir con la hoja nativa. Test de marcas en la
+  misma pantalla (si no hay marcas, banca 20 kg: nunca 0 kg). Historial:
+  "Importar de la web" (`ImportWebSheet` + `store.importSessions` +
+  `newImports`, sin duplicados) y "Eliminar" (ya existía). Cambio que se ve en
+  la web: solo el espacio irrompible entre número y "kg" en la lista. Nuevo
+  escenario `app/qa/shots/scenario.js` (01–27; las capturas viejas 01–46 se
+  quitaron). Jobs: **SÍ** — le gusta la sesión única app/web, Inicio con un
+  trabajo y el importar no destructivo; pegas: Inicio largo para quien vuelve,
+  tarjetas del Historial en otro dialecto, primer arranque sin pesos (→ TASKS).
+- 2026-11-26 (3) — **R-188 (sin commit)**. "Cambiar" en "A continuación"
+  durante el descanso (app: `openChangeFor`; web: misma hoja); `ChangeSheet`
+  recibe `restLeft` y muestra "Descanso · m:ss" en vivo; el descanso no se
+  para ni se reinicia (test). `suggestAlternatives`: familias de movimiento
+  (`MOVE_FAMILIES`) y palabras sin plural; `COMPOUND_RE` sin "pullover" y con `\brow` ("Narrow" no es remo; la web usaba su propia copia con el mismo fallo y ahora importa `COMPOUND_RE`). Tests 221/221. En la
+  app, los botones de la vista previa van en una fila. tsc 0;
+  `expo export` OK; capturas 45, 46 y web revisadas, `errors none`.
+- 2026-11-26 (2) — **Sugerencias Jobs sobre la Fase 27 (sin commit)**. Orden
+  plegado ("Cambiar el orden", 4 idiomas); `suggestAlternatives` puntúa mismo
+  tipo (multiarticular/aislamiento) y baja variantes; `VARIANT_RE` impide abrir
+  un grupo con agarre invertido/declive/Smith… (web: −3 en `PREFER`). tsc 0;
+  tests 217/217; `expo export` OK; capturas app (33, 41–44) y web revisadas,
+  `errors none`. **Jobs: SÍ, 88/100.**
+- 2026-11-26 — **R-184/R-185 (Fase 27, sin commit a petición del usuario)**.
+  Feedback del gimnasio: siempre los mismos ejercicios y sin forma de elegir
+  uno a mano. Causa: generador determinista + prioridad fija de clásicos en la
+  web. Hecho: variedad con semilla y rotación (`seededRandom`,
+  `recentlyDoneIds`, `avoid_ids`, multiarticular primero), hoja "Cambiar" con
+  recomendada + opciones + "Ver más" + buscador en 4 idiomas (`foldText`,
+  `searchExercises` por palabras y sin tildes) con veredicto (`exerciseFit`).
+  Verificación: `npx tsc --noEmit` 0 errores; `node tests/run.js` 215/215 OK;
+  `expo export` OK; capturas app (33, 41, 42, 43) y web (`6-cambiar`,
+  `6-cambiar-buscar` a 393/834/1440) revisadas, `errors none`. Vídeo sin
+  regenerar. **Jobs (2.0): SÍ, 85/100** — gusta: dos caminos claros
+  (recomendada / elígelo tú) y el veredicto "Sirve"; pega: hoja larga, alguna
+  variante rara en la web. R-186 (ejercicio propio) ⛔.
 - 2026-11-22 (2) — **R-182/R-183**. Sin el nombre "David Goggins" (decisión
   del usuario, riesgo pauta 5.2.1 de Apple); 8 mensajes que eran frases suyas
   ("Stay hard", "carry the boats", "cookie jar"…) reescritos en los 4 idiomas;

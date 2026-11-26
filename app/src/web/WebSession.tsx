@@ -10,7 +10,7 @@
  * Lógica pura: lib/webSession y lib/webLog.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme-context';
 import type { Lang } from '../i18n';
@@ -22,8 +22,9 @@ import { ExerciseHowTo } from '../components/ExerciseHowTo';
 import { LoadLine } from '../components/LoadLine';
 import { RestPreview } from '../components/RestPreview';
 import { MotivationCard } from '../components/MotivationCard';
-import { ChangeSheet } from '../components/ChangeSheet';
+import { ChangeSheet, type ChangeHit } from '../components/ChangeSheet';
 import { pickTip } from '../lib/restTips';
+import { scheduleRestAlert, cancelRestAlert } from '../lib/restAlert';
 import { perHand, fmtKg, loadFor, stepWeight } from '../lib/plates';
 import { extraStreak, entryFromSession, loadLog, mergeLog, saveLog, toJson, toText, type LogEntry } from '../lib/webLog';
 import {
@@ -47,6 +48,11 @@ export function WebSession({
   onLog,
   onTop,
   onAlternatives,
+  onSearch,
+  onBuildAlt,
+  onState,
+  onFinished,
+  noExtra,
 }: {
   initial: WsState;
   byId: Map<string, Exercise>;
@@ -64,6 +70,17 @@ export function WebSession({
   onTop?: () => void;
   /** R-177: hasta 3 ejercicios parecidos al actual (con su peso). */
   onAlternatives?: (ex: WsExercise, taken: string[]) => WsExercise[];
+  /** R-185: búsqueda manual al cambiar (cualquier idioma) y su veredicto. */
+  onSearch?: (ex: WsExercise, taken: string[], q: string) => ChangeHit[];
+  /** Ejercicio elegido en la búsqueda → listo para la sesión. */
+  onBuildAlt?: (ex: WsExercise, id: string) => WsExercise | null;
+  /** App (R-190): cada cambio del estado (se guarda por si se cierra la app). */
+  onState?: (s: WsState) => void;
+  /** App (R-190): al terminar se guarda en el historial de la app (no en este
+   *  navegador ni en WhatsApp). Devuelve la racha "Extra mile". */
+  onFinished?: (s: WsState) => Promise<number> | number;
+  /** Test de marcas: sin "Extra mile". */
+  noExtra?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
@@ -86,6 +103,16 @@ export function WebSession({
   }, [s.finished]);
 
   const left = restLeft(s, now);
+  // App: el estado se guarda en cada cambio (no en cada tic).
+  useEffect(() => {
+    onState?.(s);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s]);
+  // iPhone con la pantalla bloqueada: aviso al acabar el descanso (en la web no hace nada).
+  useEffect(() => {
+    if (s.restUntil && s.restUntil > Date.now()) void scheduleRestAlert(s.restUntil, t('rest_done'));
+    else void cancelRestAlert();
+  }, [s.restUntil, t]);
   // Fin del descanso: vibra / suena y vuelve a la serie.
   useEffect(() => {
     if (s.restUntil && left === 0) {
@@ -143,6 +170,10 @@ export function WebSession({
   const savedRef = useRef<LogEntry | null>(null);
   useEffect(() => {
     if (!s.finished) return;
+    if (onFinished) {
+      void Promise.resolve(onFinished(s)).then((n) => setStreak(n || 0));
+      return;
+    }
     const entry = entryFromSession(s, today(), extraDone(s));
     let log = loadLog();
     if (savedRef.current) {
@@ -178,7 +209,7 @@ export function WebSession({
     const extra = extraDone(s);
     // Extra mile solo con el plan cumplido (todas sus series) y una vez por sesión.
     const complete = s.ex.filter((x) => !x.extra).every((x) => x.sets.every((y) => y.done_at));
-    const offerExtra = complete && !s.ex.some((x) => x.extra);
+    const offerExtra = !noExtra && complete && !s.ex.some((x) => x.extra);
     const goExtra = () => {
       const nx = onExtra(s.ex.map((x) => x.id));
       if (nx) {
@@ -197,7 +228,8 @@ export function WebSession({
     const share = () => {
       const text = t('xm_share', { count: streak });
       const nav = globalThis.navigator as Navigator | undefined;
-      if (nav?.share) void nav.share({ text }).catch(() => undefined);
+      if (Platform.OS !== 'web') void Share.share({ message: text }).catch(() => undefined);
+      else if (nav?.share) void nav.share({ text }).catch(() => undefined);
       else void Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`).catch(() => undefined);
     };
     return (
@@ -239,7 +271,9 @@ export function WebSession({
           })}
         </View>
         {/* Guardar en tu WhatsApp (el historial de la web); JSON como enlace discreto. */}
-        {entry ? (
+        {onFinished ? (
+          <Text style={[styles.next, { color: p.secondary }]}>{t('ws_saved_app')}</Text>
+        ) : entry ? (
           <View style={{ marginTop: 20 }}>
             <Outline label={t('wa_send')} onPress={send} />
             <Pressable accessibilityRole="button" onPress={copyJson} style={({ pressed }) => [styles.link, { opacity: pressed ? 0.6 : 1 }]}>
@@ -302,6 +336,8 @@ export function WebSession({
           <RestPreview
             tip={tip}
             onHowTo={setHowto}
+            // R-188: cambiar el siguiente sin parar el descanso.
+            onChange={onAlternatives ? () => setChanging(true) : undefined}
             next={restSame ? null : {
               id: ex.id,
               group: e?.muscle_group || 'core',
@@ -396,14 +432,16 @@ export function WebSession({
               done: x.sets.every((y) => y.done_at),
               current: i === c.ei,
             }))}
+            search={onSearch ? (q) => onSearch(ex, s.ex.map((x) => x.id), q) : undefined}
             onSwap={(id) => {
-              const a = alts.find((x) => x.id === id);
+              const a = alts.find((x) => x.id === id) ?? onBuildAlt?.(ex, id);
               if (a) setS((x) => swapExercise(x, c.ei, a));
               setChanging(false);
             }}
             onLater={lastPending > c.ei ? () => { setS((x) => laterExercise(x, c.ei)); setChanging(false); } : null}
             onMove={(from, to) => setS((x) => moveExercise(x, from, to))}
             onClose={() => setChanging(false)}
+            restLeft={left > 0 ? left : undefined}
           />
         );
       })() : null}

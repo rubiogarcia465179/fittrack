@@ -92,3 +92,37 @@ export function benchmarksFromBench(benchKg: number, exercises: ExerciseRow[], i
   }
   return out;
 }
+
+/**
+ * App (R-190): los pesos salen del HISTORIAL. Con tus marcas reales (test o
+ * mejores series) se estima la banca equivalente (mediana, prudente) y con
+ * ella una marca para cada ejercicio que aún no has hecho; los que sí has
+ * hecho conservan la suya. Sin ninguna marca → lista vacía (sin pesos).
+ */
+export function benchmarksFromHistory(
+  records: BenchmarkRef[],
+  exercises: ExerciseRow[],
+  isBodyweight: (e: ExerciseRow) => boolean = () => false,
+): BenchmarkRef[] {
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const est: number[] = [];
+  for (const r of records) {
+    const e = byId.get(r.exercise_id);
+    if (!e || isBodyweight(e) || !(r.estimated_1rm > 0)) continue;
+    const ratio = benchRatio(e);
+    if (ratio) est.push(r.estimated_1rm / ratio);
+  }
+  if (!est.length) return records;
+  est.sort((a, b) => a - b);
+  const bench1rm = est[Math.floor((est.length - 1) / 2)];
+  const have = new Set(records.map((r) => r.exercise_id));
+  const fill = benchmarksFromBench(bench1rm / (1 + BENCH_REPS / 30), exercises, isBodyweight).filter((b) => !have.has(b.exercise_id));
+  return [...records, ...fill];
+}
+
+/** Nivel estimado desde el historial (misma escala que la banca de la web); null sin marcas. */
+export function levelFromHistory(records: BenchmarkRef[], exercises: ExerciseRow[]): Experience | null {
+  const filled = benchmarksFromHistory(records, exercises);
+  const b = filled.find((r) => r.exercise_id === 'bench_press');
+  return b ? levelFromBench(b.estimated_1rm) : null;
+}

@@ -1,233 +1,155 @@
-// Escenario de capturas (orden = numeración de docs/screenshots).
+// Escenario de capturas de la APP (orden = numeración de docs/screenshots).
 // Con --frames, el mismo recorrido sirve para el vídeo.
-// 3 pestañas (Inicio · Entrenar · Perfil), solo iconos → se tocan por
-// aria-label (tapLabel). Historial y Ejercicios se abren desde Inicio.
-module.exports = async ({ load, shot, tap, tapLabel, drag, scrollBy, sleep, base, DATA, ACTIVE, iso }) => {
-  const withCardio = {
-    ...ACTIVE,
-    draft: [
-      ...ACTIVE.draft.slice(0, 2),
-      { exercise_id: 'run_treadmill', sets: [{ reps: 0, weight_kg: 0, duration_min: 20, distance_km: 3, intensity: 'moderate' }], equipment_status: 'available' },
-    ],
-  };
+// R-190: Inicio = la pantalla de la web + calendario; la sesión es la de la
+// web (pantalla completa, sin barra). 2 pestañas (Inicio · Perfil), solo
+// iconos → se tocan por aria-label (tapLabel).
+module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, base, DATA, iso }) => {
   const profile = { ...DATA, profile: { ...DATA.profile, sex: 'male', birth_year: 1992, goal: 'build_muscle' } };
+  // Sesión en curso con el formato de la web (una serie hecha, sin descanso).
+  const now = Date.now();
+  const WS = {
+    kind: 'training',
+    id: 'a1',
+    ws: {
+      started: now - 14 * 60 * 1000,
+      restUntil: null,
+      finished: null,
+      ex: [
+        { id: 'incline_bench_press', rest: 90, cardio: false, bodyweight: false, sets: [{ reps: 10, kg: 47.5, done_at: now - 60000 }, { reps: 10, kg: 47.5 }, { reps: 10, kg: 47.5 }] },
+        { id: 'shoulder_press_dumbbells', rest: 90, cardio: false, bodyweight: false, sets: [{ reps: 10, kg: 14 }, { reps: 10, kg: 14 }, { reps: 10, kg: 14 }] },
+        { id: 'lateral_raises', rest: 60, cardio: false, bodyweight: false, sets: [{ reps: 12, kg: 8 }, { reps: 12, kg: 8 }] },
+      ],
+    },
+  };
+  const active = { 'fittrack.wsactive.v1': WS };
 
-  // 01–03 Inicio: "Hoy toca" (+ Cambiar), mapa del cuerpo, marcas, calendario
+  // 01–03 Inicio: lo que toca hoy (según el historial, ya marcado), las
+  // preguntas de la web (con Cansadísimo) y, debajo, calendario y filas.
   await load({ ...base, 'fittrack.data.v1': profile });
   await shot('01-home');
-  await tap('Cambiar');
-  await shot('02-home-change');
-  await scrollBy(760);
-  await shot('03-home-more');
+  await scrollBy(700);
+  await shot('02-home-questions');
+  await scrollBy(1400);
+  await shot('03-home-calendar');
 
-  // 04–05 "Empezar sesión" → hoja (tiempo/intensidad/energía/objetivo) → entreno
+  // 04–05 Crear entreno → lista con pesos del historial; elegir otro bloque
+  await scrollBy(-4000);
+  await tap('Crear entreno');
+  await sleep(700);
+  await shot('04-home-plan');
+  await scrollBy(700);
+  await shot('05-home-plan-tip');
   await scrollBy(-3000);
-  await tap('Empezar sesión');
-  await shot('04-quickstart-sheet');
-  await tap('60 min');
-  await tap('Continuar al entreno');
-  await sleep(600);
-  await shot('05-session-quickstart');
+  await tap('Cambiar');
+  await sleep(400);
+  await tap('Piernas', { prefix: true });
+  await tap('Cansadísimo');
+  await tap('Crear entreno');
+  await sleep(700);
+  await shot('06-home-plan-legs-tired');
 
-  // 06–11 Sesión activa con datos fijos (fuerza + cardio)
-  await load({ ...base, 'fittrack.data.v1': DATA, 'fittrack.active.v1': withCardio });
-  await tapLabel('Entrenar');
-  await shot('06-session-active');
-  await tap('Más opciones');
-  await scrollBy(400);
-  await shot('07-session-more');
-  await tap('Más opciones');
-  await scrollBy(-1000);
+  // 07–12 La sesión de la web: serie, cómo se hace, cambiar, descanso, terminar, resumen
+  await tap('Empezar entreno');
+  await sleep(700);
+  await shot('07-session-set');
   await tap('¿Cómo se hace?');
+  await sleep(800);
   await shot('08-session-howto');
   await tap('Cerrar');
-  await tapLabel('Serie 2:'); // completar una serie → empieza el descanso
-  await sleep(1200);
-  await shot('09-session-rest');
-  await tap('Saltar');
-  await tap('Siguiente ejercicio');
-  await tap('Siguiente ejercicio');
-  await shot('10-session-cardio');
-  await tap('Moderada');
-  await tap('Finalizar');
-  await tap('5');
-  await shot('11-session-checkin');
-  await tap('Finalizar');
-  await sleep(800);
-
-  // 12–14 Desde Inicio: Historial, un día del calendario, Ejercicios
-  await tapLabel('Inicio');
-  await tap('Historial');
-  await shot('12-history');
-  await tapLabel('Inicio');
-  await scrollBy(1000);
-  await tapLabel('15 '); // día entrenado → solo ese día
-  await shot('13-history-day');
-  await tapLabel('Inicio');
-  await tap('Ejercicios');
-  await shot('14-library');
-
-  // 15–16 Perfil (4 tarjetas): cuerpo + calorías; sobre ti + apariencia + ajustes
-  await load({ ...base, 'fittrack.data.v1': profile });
-  await tapLabel('Perfil');
-  await shot('15-profile');
-  await tap('¿Qué es esto?');
-  await scrollBy(1500);
-  await shot('16-profile-settings');
-
-  // 17 Tema Día (único tema alternativo)
-  await tapLabel('Día');
-  await tapLabel('Inicio');
-  await shot('17-theme-day');
-
-  // 18–19 Cambio de idioma instantáneo (nombres de ejercicio incluidos)
-  await tapLabel('Perfil');
-  await scrollBy(2600);
-  await tapLabel('Français');
-  await tapLabel('Accueil');
-  await tap('Exercices');
-  await shot('18-library-fr');
-  await tapLabel('Profil');
-  await scrollBy(2600);
-  await tapLabel('Nederlands');
-  await tapLabel('Start');
-  await tap('Oefeningen');
-  await shot('19-library-nl');
-
-  // 20 "¿Cómo se hace?" en neerlandés: pasos en el idioma elegido
-  await load({ ...base, 'fittrack.lang': 'nl', 'fittrack.data.v1': DATA, 'fittrack.active.v1': withCardio });
-  await tapLabel('Trainen');
-  await tap('Hoe doe je het?');
-  await shot('20-howto-nl');
-
-  // 21 Primer arranque: sin datos, Inicio invita a establecer marcas
-  await load({ ...base });
-  await shot('21-first-launch');
-  await tap('Establecer marcas');
-  await sleep(500);
-  await shot('22-benchmark-test');
-
-  // 23 Rueda (como la alarma del iPhone) al elegir el peso de una serie
-  await load({ ...base, 'fittrack.data.v1': DATA, 'fittrack.active.v1': withCardio });
-  await tapLabel('Entrenar');
-  await tap('50', { nth: 1 });
-  await sleep(500);
-  await shot('23-wheel-weight');
-
-  // 24 Altura: rueda + unidad cm / m
-  await load({ ...base, 'fittrack.data.v1': profile });
-  await tapLabel('Perfil');
-  await tap('+ Registrar', { nth: 1 });
   await sleep(400);
-  await tap('m');
-  await sleep(400);
-  await shot('24-wheel-height-m');
-
-  // 25 Progresión: la última vez 3×8 con 50 kg → hoy 52,5 kg ("Mantener 50 kg")
-  const bench = [{ exercise_id: 'close_grip_bench_press', estimated_1rm: 68 }];
-  const prog = {
-    ...ACTIVE,
-    benchmarks: bench,
-    draft: [
-      { ...ACTIVE.draft[0], sets: [0, 1, 2, 3].map(() => ({ reps: 8, weight_kg: 52.5 })), progress: { from: 50, to: 52.5, sets: 3, reps: 8 } },
-      ...ACTIVE.draft.slice(1),
-    ],
-  };
-  await load({ ...base, 'fittrack.data.v1': DATA, 'fittrack.active.v1': prog });
-  await tapLabel('Entrenar');
-  await shot('25-session-progress');
-
-  // 26–27 Récord en directo (8 × 57,5 kg supera la marca de 68 kg) y resumen final
-  const recA = {
-    ...ACTIVE,
-    benchmarks: bench,
-    draft: [
-      { ...ACTIVE.draft[0], sets: [{ reps: 8, weight_kg: 57.5, done: true }, { reps: 8, weight_kg: 57.5, done: true }, { reps: 8, weight_kg: 57.5 }] },
-      ...ACTIVE.draft.slice(1),
-    ],
-  };
-  await load({ ...base, 'fittrack.data.v1': DATA, 'fittrack.active.v1': recA });
-  await tapLabel('Entrenar');
-  await shot('26-session-record');
-  await tap('Finalizar');
-  await sleep(400);
-  await shot('27-finish-summary');
-
-  // 28 Descartar el entreno (×): Cancelar | Descartar; el fondo bloquea lo de detrás
-  await load({ ...base, "fittrack.data.v1": DATA, "fittrack.active.v1": ACTIVE });
-  await tapLabel("Entrenar");
-  await tapLabel("Descartar");
-  await sleep(300);
-  await shot("28-discard-dialog");
-
-  // 29 Tras "Finalizar": de vuelta a Inicio (día de hoy marcado, "Próxima")
-  await load({ ...base, 'fittrack.data.v1': DATA, 'fittrack.active.v1': recA });
-  await tapLabel('Entrenar');
-  await tap('Finalizar');
-  await sleep(300);
-  await tap('Finalizar');
-  await sleep(900);
-  await shot('29-home-after-finish');
-
-  // 30–31 Ejercicios: filtro elegido (monocromo) y detalle de un ejercicio
-  await load({ ...base, 'fittrack.data.v1': profile });
-  await tap('Ejercicios');
-  await tap('Pecho');
-  await sleep(300);
-  await shot('30-library-filter');
-  await tap('Aperturas con mancuernas'); // con dibujo real (Everkinetic)
-  await sleep(400);
-  await shot('31-exercise-detail');
-
-  // 32 Quitar un ejercicio con series hechas: se confirma (Cancelar | Quitar)
-  await load({ ...base, 'fittrack.data.v1': DATA, 'fittrack.active.v1': ACTIVE });
-  await tapLabel('Entrenar');
-  await tap('Más opciones');
-  await tap('Quitar ejercicio');
-  await sleep(300);
-  await shot('32-remove-exercise');
-
-  // 33 Cambiar (R-176/R-177): otro parecido, hacerlo más tarde u otro orden
-  await load({ ...base, 'fittrack.data.v1': DATA, 'fittrack.active.v1': ACTIVE });
-  await tapLabel('Entrenar');
   await tap('Cambiar');
   await sleep(800);
-  await shot('33-change');
-  // 41 Tras "Usar": la serie hecha se queda en el original; el nuevo es el actual
-  await tap('Usar');
-  await sleep(3500); // que se vaya el aviso
-  await shot('41-change-swapped');
-
-  // 34 Diario (Fase 15): escribir un comentario en una sesión
-  await load({ ...base, 'fittrack.data.v1': DATA });
-  await tap('Historial');
-  await tap('Comentar');
-  await sleep(300);
-  await shot('34-feed-comment');
-
-  // 35 Vídeo (R-133/R-134): "Ver vídeo" abre el reproductor de YouTube DENTRO de la hoja
-  await load({ ...base, 'fittrack.data.v1': profile });
-  await tap('Ejercicios');
-  await tap('Pecho');
-  await tap('Aperturas con mancuernas');
+  await shot('09-session-change');
+  await tap('Cerrar');
   await sleep(400);
-  await tap('Ver vídeo');
-  await sleep(4000); // que cargue el reproductor
-  await shot('35-howto-video');
+  await tap('Serie hecha');
+  await sleep(1200);
+  await shot('10-session-rest');
+  await tap('Saltar');
+  await sleep(400);
+  await tap('Serie hecha');
+  await sleep(600);
+  await tap('Saltar');
+  await sleep(400);
+  await tapLabel('¿Terminar el entreno?');
+  await sleep(400);
+  await shot('11-session-end-confirm');
+  await tap('Terminar');
+  await sleep(1200);
+  await shot('12-session-summary');
+  await tap('Nuevo entreno');
+  await sleep(900);
+  await scrollBy(2400);
+  await shot('13-home-after-finish');
 
-  // 36–39 Dibujos reales de Everkinetic (Fase 13): uno por grupo y uno en tema Día
-  const drawing = async (group, name, file, extra = {}) => {
-    await load({ ...base, 'fittrack.data.v1': profile, ...extra });
-    await tap('Ejercicios');
-    await tap(group);
-    await tap(name);
-    await sleep(500);
-    await shot(file);
-  };
-  await drawing('Piernas', 'Sentadilla trasera', '36-drawing-squat');
-  await drawing('Espalda', 'Dominadas', '37-drawing-pullups');
-  await drawing('Hombros', 'Elevaciones laterales', '38-drawing-lateral');
-  await drawing('Piernas', 'Puente de glúteos', '39-drawing-day', { 'fittrack.theme.v1': 'day' });
-  // 40 Dibujo generado (R-149): todos los ejercicios tienen ya 3 dibujos; crédito "Dibujo generado con IA"
-  await drawing('Brazos', 'Curl en banco a 45°', '40-drawing-generated');
+  // 14 Sesión en curso al volver a abrir la app (se guarda en cada cambio)
+  await load({ ...base, 'fittrack.data.v1': DATA, ...active });
+  await shot('14-session-resumed');
+
+  // 15–17 Historial: importar de la web (se añade, no se borra) y borrar uno
+  await load({ ...base, 'fittrack.data.v1': DATA });
+  await scrollBy(2400);
+  await tap('Historial');
+  await sleep(500);
+  await shot('15-history');
+  await tap('Importar de la web');
+  await sleep(500);
+  const chat = [
+    `[${iso(-5).slice(8, 10)}/11/26, 10:03:12] Carlos: FitTrack · ${iso(-5)} · 48 min`,
+    '- Sentadilla trasera: 3 × 8 · 70 kg',
+    '- Peso muerto rumano: 3 × 10 · 60 kg',
+    'Extra mile',
+  ].join('\n');
+  await typeText('Pega la conversación', chat);
+  await shot('16-history-import');
+  await tap('Importar');
+  await sleep(700);
+  await shot('17-history-imported');
+  await tap('Cerrar');
+  await sleep(400);
+  await tap('Eliminar');
+  await sleep(400);
+  await shot('18-history-delete');
+  await tap('Cancelar');
+
+  // 19 Un día del calendario → solo ese día
+  await load({ ...base, 'fittrack.data.v1': DATA });
+  await scrollBy(2400);
+  await tapLabel(`${Number(iso(-1).slice(8, 10))} `).catch(() => undefined);
+  await sleep(500);
+  await shot('19-history-day');
+
+  // 20–21 Test de marcas (la sesión que estima tus pesos), con la pantalla de la web
+  await load({ ...base, 'fittrack.data.v1': DATA });
+  await scrollBy(2400);
+  await tap('Establecer marcas');
+  await sleep(700);
+  await shot('20-benchmark-set');
+  await tap('Serie hecha');
+  await sleep(1000);
+  await shot('21-benchmark-rest');
+
+  // 22 Primer arranque: sin historial, la misma pantalla (sin calendario lleno)
+  await load({ ...base });
+  await shot('22-first-launch');
+  await tap('Crear entreno');
+  await sleep(700);
+  await scrollBy(700);
+  await shot('23-first-plan-tip');
+
+  // 24–25 Perfil (se mantiene) y Ejercicios
+  await load({ ...base, 'fittrack.data.v1': profile });
+  await tapLabel('Perfil');
+  await shot('24-profile');
+  await load({ ...base, 'fittrack.data.v1': profile });
+  await scrollBy(2400);
+  await tap('Ejercicios');
+  await sleep(400);
+  await shot('25-library');
+
+  // 26 Tema Día · 27 Neerlandés
+  await load({ ...base, 'fittrack.data.v1': profile, 'fittrack.theme.v1': 'day' });
+  await shot('26-theme-day');
+  await load({ ...base, 'fittrack.lang': 'nl', 'fittrack.data.v1': profile });
+  await shot('27-home-nl');
 };
