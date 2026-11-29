@@ -27,6 +27,41 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
 | Imágenes (Fase 13) | **205/205 ejercicios con 3 dibujos** (156 de Everkinetic + 459 generados por el agente web, R-149); 306 por rehacer (`docs/fotos/DIBUJOS-A-ARREGLAR.md`); cuenta en `docs/fotos/STATUS.md` |
 | Nube | ⏸ en espera |
 
+## R-237 · versión 1.3.0 (2026-11-29, WSL, commit y push pedidos por el usuario)
+tsc 0 · tests **377/377** (+16; incluye 600 entrenos al azar con 27 882 acciones y 192 planes para el reparto de series) · exports
+OK: app web, web pública, iOS y Android · `scenario-flow.js` **8/8** (app 320/360/375/393, web 320/375/834/1440; **302** pantallas);
+un desbordamiento metido a propósito sí la hace fallar · capturas regeneradas: app 46 + web 78, **errors none**, revisadas en hojas de
+contacto. Reparto (432 planes simulados, último commit → ahora): un grande con menos series que uno pequeño 36 % → 0 %; descansos
+recortados 75 % → 0 %; series por ejercicio grande 3,05 → 3,23; series por plan 16,9 → 15,2.
+**No hecho:** vídeo (falta ffmpeg; descarga bloqueada), build nativo (`eas build`) y prueba en un móvil. El usuario aceptó el commit con el vídeo antiguo y
+sacó `expo-widgets` de `app.json` (los paquetes siguen; TASKS, R-215).
+**Jobs (imaginado, marco 2.0, ambas lentes en línea): SÍ, 84/90** (foco 9 · simplicidad 9 · diseño 10 · de punta a punta 9 · oficio 9 ·
+técnica y humanidades 10 · gusto 9 · primera impresión 10 · funciona 9). Pegas: la app depende de las reps que apuntas y lo explica
+en un párrafo; recuadros sin dibujo y alguno en blanco macizo; textos repetidos en Libre.
+
+## R-236 (2026-11-29, WSL, en el commit de la 1.3.0)
+Fuera "Siguiente: Serie n de m": tsc 0 · tests **361/361** · export web, iOS y Android OK · recorrido de la app **errors none** (carpeta
+temporal; revisadas 07 y 10b). La web pública no se ha vuelto a capturar. Sin probar en el móvil.
+
+## R-235 (2026-11-29, WSL, en el commit de la 1.3.0)
+El contador enseña la serie que toca y "Siguiente" destacado en el descanso: tsc 0 · tests **361/361** · export web OK · recorrido de la
+app y de la web a 393 **errors none** (carpeta temporal; revisadas 07, 10b y el descanso en NL). Sin probar en el móvil.
+
+## R-232…R-234 (2026-11-29, WSL, en el commit de la 1.3.0)
+Peso que se adapta, descansos sin aplanar y próxima serie editable: tsc 0 · tests **360/360** (+28; incluye 45 planes de 30–120 min sin
+descansos recortados) · export web, iOS y Android OK · recorrido de la app y de la web a 393, 834 y 1440 **errors none** en carpeta temporal
+(revisadas las pantallas de plan, descanso y resumen). Pendiente antes del commit: regenerar `docs/screenshots/` y el vídeo, revisar todas
+y prueba Jobs. Sin probar en el móvil.
+
+## R-231 (2026-11-29, WSL, en el commit de la 1.3.0)
+Vibración solo a tiempo y avisos borrados al abrir: tsc 0 · tests **332/332** (+5) · export web, iOS y Android OK · recorrido de capturas
+**errors none** (carpeta temporal). La vibración y el borrado de avisos **no se pueden probar aquí**: falta el móvil.
+
+## R-230 (2026-11-29, WSL, en el commit de la 1.3.0)
+Series ligeras como series normales, sin la palabra "calentamiento": tsc 0 · tests **327/327** · export web OK · recorrido de capturas de la
+app completo, **errors none** (en carpeta temporal; revisadas 04, 07, 10 y 12). Pendiente antes del commit: regenerar
+`docs/screenshots/` y el vídeo, capturas de la web pública, revisar todas y prueba Jobs. Sin probar en iPhone.
+
 ## Última verificación (2026-11-28, WSL, Fase 30 / R-208…R-229, **sin commit por petición del usuario**)
 **R-228 + R-229 (10 rondas Jobs a petición del usuario, con tests):** tsc 0 · tests **323/323** (+27 hoy) · capturas app 01–41 y
 web a 393/834/1440 **errors none** · vídeo regenerado. Rondas: (1) cuenta atrás del aguante centrada con "s"; (2) una sola regla

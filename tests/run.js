@@ -284,7 +284,7 @@ eq(wlib.movementKey(byId.get('leg_curls_laying')) === wlib.movementKey(byId.get(
 {
   const fTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/webFit.ts'), 'utf8');
   const fOut = ts.transpileModule(fTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } });
-  fs.writeFileSync(path.join(tmp, 'fit_app.mjs'), fOut.outputText);
+  fs.writeFileSync(path.join(tmp, 'fit_app.mjs'), fOut.outputText.replace(/from '\.\/rest'/g, "from './rest_app.mjs'"));
   const fit = await import(path.join(tmp, 'fit_app.mjs'));
   const allEx = [...byId.values()];
   const groupOf = (id) => byId.get(id)?.muscle_group || '';
@@ -633,7 +633,7 @@ eq(prog.progressionFor('bench_press', [P1], 10, '2026-03-05'), null, 'progressio
     ];
     const s2 = w3.addWarmup(w3.startSession(light, () => ({ cardio: false, bodyweight: false }), 10, 0), (id, kg) => pl.snapWeight('barbell', kg));
     eq(s2.ex.some((e) => e.sets.some((x) => x.warm)), false, 'calentamiento: va con el primer ejercicio con peso, nunca con uno posterior (< 20 kg: sin calentamiento)');
-    eq([w3.workTotal(s), w3.totalSets(s)], [6, 8], 'calentamiento: el contador de series no cuenta el calentamiento');
+    eq(w3.totalSets(s), 8, 'series ligeras: el contador cuenta todas las series (R-230)');
     eq([w3.warmupFor(15, (kg) => kg).length, w3.warmupFor(20, (kg) => Math.round(kg / 2.5) * 2.5).length], [0, 2], 'calentamiento: 15 kg no lo necesita; desde 20 kg, dos series ligeras');
   }
   {
@@ -687,12 +687,281 @@ eq(prog.progressionFor('bench_press', [P1], 10, '2026-03-05'), null, 'progressio
     eq(cur.filter((e) => e.equipment !== 'bodyweight' || !e.source_note).map((e) => e.id), [], 'curados: peso corporal y con nota de origen (regla de oro)');
     eq(Object.keys(VIDS).filter((k) => !k.startsWith('stretch:') && !byId.has(k)), [], 'vídeos: ninguno apunta a un ejercicio que no existe');
   }
-  eq([w3.setPos(b, 0), w3.setPos(b, 2)], [{ warm: true, n: 1, total: 2 }, { warm: false, n: 1, total: 3 }], 'calentamiento: "Calentamiento 1 de 2", luego "Serie 1 de 3"');
+  eq([w3.setPos(b, 0), w3.setPos(b, 2)], [{ n: 1, total: 5 }, { n: 3, total: 5 }], 'series ligeras: "Serie 1 de 5" … "Serie 3 de 5" (R-230)');
+  for (const l of ['es', 'en', 'nl', 'fr']) {
+    const tx = JSON.parse(fs.readFileSync(path.join(ROOT, 'i18n', l + '.json'), 'utf8'));
+    eq(['ws_warm_of', 'rest_why_warm', 'warm_plan'].filter((k) => k in tx), [], 'series ligeras: sin textos de calentamiento en ' + l + ' (R-230)');
+  }
   for (let i = 1; i <= 3; i++) s = w3.skipRest(w3.completeSet(s, i * 1000));
   s = w3.completeSet(s, 5000);
-  eq([s.restWhy, (s.restUntil - 5000) / 1000], ['warm', 60], 'calentamiento: 1 minuto de descanso tras una serie ligera');
+  eq([s.restWhy, (s.restUntil - 5000) / 1000], ['goal', 60], 'series ligeras: sin motivo en pantalla y 1 minuto de descanso tras una serie ligera');
   const aTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/appSession.ts'), 'utf8');
   ok(/done_at && !x\.warm/.test(aTs), 'calentamiento: no se guarda en el historial');
+}
+
+// R-231: vibrar cuando salta el aviso, no al abrir la app; al abrirla se borran los avisos.
+{
+  const wb = await import(path.join(tmp, 'ws3_app.mjs'));
+  eq(wb.buzzOnRestEnd(90000, 1000, 90200), true, 'vibración: con la app abierta, al acabar el descanso');
+  eq(wb.buzzOnRestEnd(90000, 90500, 90600), false, 'vibración: si abres la app justo después del aviso, no vibra otra vez');
+  eq(wb.buzzOnRestEnd(90000, 1000, 200000), false, 'vibración: nunca tarde (la app estaba parada)');
+  const ra = fs.readFileSync(path.join(ROOT, 'app/src/lib/restAlert.ts'), 'utf8');
+  ok(/dismissAllNotificationsAsync/.test(ra) && !/cancelAllScheduled/.test(ra), 'avisos: al abrir se borran los mostrados, no los programados');
+  ok(/useEffect\(\(\) => clearAlertsOnOpen\(\), \[\]\)/.test(fs.readFileSync(path.join(ROOT, 'app/App.tsx'), 'utf8')), 'avisos: App los borra al abrir');
+}
+
+// R-232 / R-233 / R-234: peso que se adapta, descansos que no se aplanan, próxima serie editable.
+{
+  const tp = (f, rep = (x) => x) => rep(ts.transpileModule(fs.readFileSync(path.join(ROOT, 'app/src/lib/' + f), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText);
+  fs.writeFileSync(path.join(tmp, 'autoload_app.mjs'), tp('autoLoad.ts'));
+  const al = await import(path.join(tmp, 'autoload_app.mjs'));
+  const w = await import(path.join(tmp, 'ws3_app.mjs'));
+  const fit = await import(path.join(tmp, 'fit_app.mjs'));
+  const st = (eq_) => ({ next: (kg) => pl.stepWeight(eq_, kg, 1), prev: (kg) => pl.stepWeight(eq_, kg, -1) });
+  const D = (...a) => a.map(([kg, reps, plan = 10]) => ({ kg, reps, plan }));
+  const nl = (d, e = 'barbell', o = { raise: true }) => { const r = al.nextLoad(d, st(e), o); return r && [r.kg, r.why]; };
+  eq(nl(D([70, 10])), [72.5, 'up'], 'peso: 10 de 10 con 70 → 72,5');
+  eq(nl(D([70, 10], [72.5, 10])), [75, 'up'], 'peso: cumplido otra vez → 75 (un escalón cada vez)');
+  eq(nl(D([70, 9])), [70, 'same'], 'peso: falta 1 rep (cerca del fallo) → mismo peso');
+  eq(nl(D([70, 8])), [67.5, 'down'], 'peso: faltan 2 reps → baja un escalón');
+  eq(nl(D([70, 10], [72.5, 8], [70, 10])), [70, 'same'], 'peso: no vuelve a un peso con el que ya fallaste hoy');
+  eq(nl(D([70, 9], [70, 10])), [70, 'same'], 'peso: tras fallar, cumplir no sube');
+  eq(nl(D([10, 10]), 'dumbbell'), [10, 'same'], 'peso: mancuerna 10 → 12 (+20 %) es demasiado salto a la primera');
+  eq(nl(D([10, 14]), 'dumbbell'), [12, 'up'], 'peso: con 4 reps de más sí hay margen para la mancuerna de 12');
+  eq(nl(D([70, 10]), 'barbell', { raise: false }), [70, 'same'], 'peso: cansado o semana ligera → nunca sube');
+  eq(nl(D([70, 7]), 'barbell', { raise: false }), [67.5, 'down'], 'peso: cansado → sí puede bajar');
+  eq(nl(D([20, 6])), [20, 'same'], 'peso: nunca por debajo de la barra vacía');
+  eq([nl([]), nl(D([0, 10]))], [null, null], 'peso: sin series o sin carga → nada que adaptar');
+
+  const info = (id) => ({ cardio: false, bodyweight: id === 'push_ups', hold: id === 'plank' });
+  const row = (id, kg) => ({ exercise_id: id, sets: 3, reps: 10, rest_sec: 120, recommended_weight_kg: kg });
+  const start = (id, kg, adapt = 'full') => ({ ...w.addWarmup(w.startSession([row(id, kg)], info, 10, 0), (_i, k) => pl.snapWeight('barbell', k)), ...(adapt ? { adapt } : {}) });
+  const hit = (x, at) => al.adaptLoad(w.completeSet(x, at), 0, st('barbell'));
+  let a = hit(hit(start('bench_press', 70), 1000), 2000);
+  eq([a.ex[0].sets.slice(2).map((x) => x.kg), a.loadWhy], [[70, 70, 70], undefined], 'peso: las series ligeras no cambian el peso de trabajo');
+  a = hit(a, 3000);
+  eq([a.ex[0].sets.map((x) => x.kg), a.loadWhy], [[35, 52.5, 70, 72.5, 72.5], 'up'], 'peso: tras la primera serie de verdad, suben las que quedan (lo hecho no cambia)');
+  a = hit(w.setField(a, 'reps', 8), 4000);
+  eq([a.ex[0].sets.map((x) => x.reps), a.ex[0].sets[4].kg, a.loadWhy], [[8, 4, 10, 8, 10], 70, 'down'], 'peso: 8 de 10 → baja, y la siguiente vuelve a pedir 10 (8 era el resultado)');
+  let b2 = start('bench_press', 70, null);
+  for (let i = 1; i <= 3; i++) b2 = hit(b2, i * 1000);
+  eq(b2.ex[0].sets.map((x) => x.kg), [35, 52.5, 70, 70, 70], 'peso: sin `adapt` (test de marcas) no se toca');
+  for (const id of ['push_ups', 'plank']) {
+    const z = hit({ ...w.startSession([row(id, id === 'plank' ? 12 : 0)], info, 10, 0), adapt: 'full' }, 1000);
+    eq([new Set(z.ex[0].sets.map((x) => x.kg)).size, z.loadWhy], [1, undefined], 'peso: ' + id + ' no se adapta');
+  }
+  const fr = { ...w.addFree({ ...w.startFree(0), adapt: 'full' }, w.exerciseFromRow(row('bench_press', 70), info, 10)) };
+  eq(al.adaptLoad(w.addSet(w.completeSet(fr, 1000)), 0, st('barbell')).ex[0].sets[1].kg, 72.5, 'peso: en el entreno libre, "Otra serie" también sube');
+  ok(!/adapt/.test(fs.readFileSync(path.join(ROOT, 'app/App.tsx'), 'utf8')), 'peso: App (test de marcas) no activa `adapt`');
+
+  // R-234
+  let n = hit(hit(hit(start('bench_press', 70), 1000), 2000), 3000);
+  const until = n.restUntil;
+  n = w.setNext(w.setNext(n, 'reps', 8), 'kg', 80);
+  eq([n.restUntil === until, n.ex[0].sets.map((x) => [x.reps, x.plan, x.kg]).slice(2), n.loadWhy], [true, [[10, 10, 70], [8, 8, 80], [8, 8, 80]], undefined], 'descanso: cambiar la próxima serie no para el contador, no toca lo hecho y las reps son el nuevo objetivo');
+  const lw = w.setNext(start('bench_press', 70), 'reps', 6);
+  eq(lw.ex[0].sets.map((x) => x.reps), [6, 4, 10, 10, 10], 'descanso: cambiar una serie ligera solo cambia esa');
+  eq(w.setRuns(n.ex[0].sets).map((r) => [r.n, r.set.kg]), [[1, 35], [1, 52.5], [1, 70], [2, 80]], 'resumen: cada peso en su línea');
+
+  // R-235: el contador enseña la serie que toca, también en el descanso.
+  {
+    let k = start('bench_press', 70);
+    const seen = [w.setNumber(k)];
+    for (let i = 1; i <= 5; i++) { k = w.completeSet(k, i * 1000); seen.push(w.setNumber(k)); k = w.skipRest(k); }
+    eq([seen, w.totalSets(k)], [[1, 2, 3, 4, 5, 5], 5], 'contador: 1/5 en la primera serie, 5/5 en el descanso antes de la última (y nunca 6/5)');
+  }
+
+  // Historial con varios pesos
+  const lg = await import(path.join(tmp, 'log_app.mjs'));
+  const fin = { started: 0, finished: 600000, restUntil: null, ex: [{ id: 'bench_press', rest: 90, cardio: false, bodyweight: false, sets: [[10, 70], [10, 72.5], [8, 75]].map(([reps, kg], i) => ({ reps, kg, done_at: i + 1 })) }] };
+  const en = lg.entryFromSession(fin, '2026-11-29');
+  eq(en.ex.map((x) => [x.sets, x.reps, x.kg]), [[1, 10, 70], [1, 10, 72.5], [1, 8, 75]], 'historial web: una línea por peso');
+  const back = lg.parseLog(lg.toText(en, () => 'Press'), () => 'bench_press').entries;
+  eq(lg.asSessions(back)[0].exercises.map((x) => x.sets.map((y) => y.weight_kg)), [[70, 72.5, 75]], 'historial web: al leerlo, un solo ejercicio con sus 3 pesos');
+  const fns = { ...st('barbell'), snap: (k) => pl.snapWeight('barbell', k), fromOneRm: (e1, r) => wlib.weightFromOneRm(e1, r) };
+  const S = (sets) => [{ id: 'a', date: '2026-03-01', exercises: [{ exercise_id: 'bench_press', sets: sets.map(([reps, weight_kg]) => ({ reps, weight_kg })) }] }];
+  eq(prog.historyWeight('bench_press', S([[10, 70], [10, 72.5], [8, 75]]), 10, '2026-03-05', fns).kg, 72.5, 'próxima sesión: empieza en el peso más alto que cumpliste (72,5, no 75)');
+
+  // R-233
+  const rr = [{ rest_sec: 120, rest_why: 'compound' }, { rest_sec: 90, rest_why: 'light' }];
+  const cut = restLib.fitRests(rr, 10, (r) => r.reduce((x, y) => x + (3 * (40 + y.rest_sec)) / 60, 0));
+  eq(cut[0].rest_sec > cut[1].rest_sec, true, 'descanso: si hay que recortar, el ejercicio grande sigue descansando más');
+  const allEx = [...byId.values()];
+  const groupOf = (id) => byId.get(id)?.muscle_group || '';
+  const bad = [];
+  for (const groups of [['chest', 'shoulders', 'arms'], ['legs', 'core'], ['back', 'arms']]) for (const goal of ['strength', 'build_muscle', 'lose_fat']) for (const T of [30, 45, 60, 90, 120]) {
+    const wr = (x) => { const r = restLib.planRest(byId.get(x.exercise_id), { goals: [goal], reps: x.reps, kg: x.recommended_weight_kg }); return { ...x, rest_sec: r.sec, rest_why: r.why }; };
+    const gen = (ex) => wlib.generateWorkout({ groups, equipment_mode: 'full_gym', experience: 'intermediate', intensity: 'moderate', goal, exercises: allEx, exclude_ids: ex }).exercises;
+    const base = wlib.GOAL_SCHEME[goal].sets;
+    const est = (r) => fit.planMinutes(r, () => false, 15);
+    const rows = fit.trimSets(fit.fitToDuration(gen([]).map((x) => wr({ ...x, sets: base })), T, {
+      isCardio: () => false, cardioMin: 15, baseSets: base, groupOf,
+      more: (taken) => { const c = gen(taken).filter((x) => !taken.includes(x.exercise_id))[0]; return c ? wr(c) : null; },
+    }), T, () => false, est);
+    const out = restLib.fitRests(rows, T, est);
+    if (est(out) > T) bad.push(`${groups[0]}/${goal}/${T}: ${est(out).toFixed(1)} min`);
+    if (out.some((x) => x.rest_sec !== wr(x).rest_sec)) bad.push(`${groups[0]}/${goal}/${T}: descanso recortado`);
+    const ses = w.startSession(out, () => ({ cardio: false, bodyweight: false }), 15, 0, T);
+    if (w.workLeftMin(ses) > T + 0.01) bad.push(`${groups[0]}/${goal}/${T}: la sesión cree que va tarde al empezar`);
+  }
+  eq(bad, [], 'descanso: 3 enfoques × 3 objetivos × 30–120 min → cabe, sin recortar descansos y sin "ir tarde" al empezar');
+}
+
+// R-237: fallos encontrados al revisar R-230…R-236, y entrenos al azar con invariantes.
+{
+  const w = await import(path.join(tmp, 'ws3_app.mjs'));
+  const al = await import(path.join(tmp, 'autoload_app.mjs'));
+  const EQ = { squat: 'barbell', rdl: 'barbell', press: 'barbell', curl: 'dumbbell', fly: 'dumbbell', row: 'machine', push_ups: 'bodyweight', plank: 'bodyweight', bike: 'machine' };
+  const info = (id) => ({ cardio: id === 'bike', bodyweight: id === 'push_ups' || id === 'plank', hold: id === 'plank' });
+  const snap = (id, kg) => pl.snapWeight(EQ[id], kg);
+  const steps = (id) => ({ next: (kg) => pl.stepWeight(EQ[id], kg, 1), prev: (kg) => pl.stepWeight(EQ[id], kg, -1) });
+  const R = (id, sets, reps, kg) => ({ exercise_id: id, sets, reps, rest_sec: 120, recommended_weight_kg: kg });
+  const mk = (...rows) => ({ ...w.addWarmup(w.startSession(rows, info, 10, 0, 45), snap), adapt: 'full' });
+  const show = (x) => x.ex.map((e) => `${e.id}:${e.sets.map((y) => `${y.reps}x${y.kg}${y.warm ? 'L' : ''}${y.done_at ? '*' : ''}`).join(',')}`);
+
+  // Cambiar de ejercicio con las series ligeras pendientes (antes: 5 × 4 reps con el peso de 4 reps).
+  const base = mk(R('squat', 4, 10, 70), R('rdl', 3, 10, 60));
+  eq([w.pendingWork(base.ex[0]).left, w.pendingWork(base.ex[0]).set.plan], [4, 10], 'cambiar: quedan 4 series de 10 (las 2 ligeras no cuentan)');
+  const one = w.skipRest(w.completeSet(base, 1000));
+  eq([w.pendingWork(one.ex[0]).left, w.pendingWork(one.ex[0]).set.plan], [4, 10], 'cambiar tras 1 ligera: siguen siendo 4 × 10, no 5 × 4');
+  const alt = w.exerciseFromRow(R('press', 4, 10, 50), info, 10);
+  eq(show(w.rewarm(w.swapExercise(base, 0, alt), snap))[0], 'press:8x25L,4x37.5L,10x50,10x50,10x50,10x50', 'cambiar al empezar: el nuevo lleva SUS series ligeras y 4 × 10');
+  eq(show(w.rewarm(w.swapExercise(one, 0, alt), snap)).slice(0, 2), ['squat:8x35L*', 'press:8x25L,4x37.5L,10x50,10x50,10x50,10x50'], 'cambiar tras 1 ligera: lo hecho se queda y el nuevo empieza suave');
+  eq(show(w.rewarm(w.laterExercise(base, 0), snap)), ['rdl:8x30L,4x45L,10x60,10x60,10x60', 'squat:10x70,10x70,10x70,10x70'], 'hacerlo más tarde: las series ligeras pasan al que ahora va primero');
+  let worked = base;
+  for (let i = 1; i <= 3; i++) worked = w.skipRest(w.completeSet(worked, i * 1000));
+  eq(show(w.rewarm(w.laterExercise(worked, 0), snap))[0], 'rdl:10x60,10x60,10x60', 'hacerlo más tarde ya trabajado con peso: sin series ligeras nuevas');
+
+  // Libre: las reps elegidas en la primera serie son el objetivo.
+  let fr = { ...w.startFree(0), adapt: 'full' };
+  fr = w.setField(w.addFree(fr, w.exerciseFromRow(R('squat', 3, 10, 15), info, 10)), 'reps', 8);
+  fr = al.adaptLoad(w.addSet(w.completeSet(fr, 1000)), 0, steps('squat'));
+  eq([fr.ex[0].sets[1].reps, fr.loadWhy === 'down'], [8, false], 'libre: elegir 8 en vez de 10 no es fallar 2 (no baja el peso y repite 8)');
+
+  // "Extra mile" no es ir tarde; "mismo peso" no se anuncia.
+  let ex = w.addExtra({ ...mk(R('press', 1, 10, 15)), started: -60 * 60000 }, w.exerciseFromRow(R('row', 3, 10, 40), info, 10));
+  ex = w.skipRest(w.completeSet(ex, 1000));
+  eq([w.completeSet(ex, 2000).restWhy, (w.completeSet(ex, 2000).restUntil - 2000) / 1000], ['goal', 120], 'extra mile: descanso entero aunque el tiempo elegido ya pasó');
+  let mm = mk(R('press', 3, 10, 15));
+  mm = al.adaptLoad(w.completeSet(w.setField(mm, 'reps', 9), 1000), 0, steps('press'));
+  eq([mm.loadWhy, mm.ex[0].sets[1].reps], [undefined, 10], 'descanso: si el peso no cambia, no se dice nada');
+  for (const l of ['es', 'en', 'nl', 'fr']) ok(!('load_same' in JSON.parse(fs.readFileSync(path.join(ROOT, 'i18n', l + '.json'), 'utf8'))), 'sin el texto "mismo peso" en ' + l);
+
+  // Series: los ejercicios grandes nunca llevan menos que los pequeños.
+  {
+    const fit = await import(path.join(tmp, 'fit_app.mjs'));
+    const allEx = [...byId.values()];
+    const groupOf = (id) => byId.get(id)?.muscle_group || '';
+    const inv = [];
+    for (const groups of [['chest', 'shoulders', 'arms'], ['legs', 'core'], ['back', 'arms'], ['legs', 'chest', 'back', 'shoulders', 'core']]) for (const goal of ['strength', 'build_muscle', 'lose_fat']) for (const T of [30, 45, 60, 90]) for (let k = 0; k < 4; k++) {
+      const wr = (x) => { const r = restLib.planRest(byId.get(x.exercise_id), { goals: [goal], reps: x.reps, kg: x.recommended_weight_kg }); return { ...x, rest_sec: r.sec, rest_why: r.why }; };
+      const gen = (not) => wlib.generateWorkout({ groups, equipment_mode: 'full_gym', experience: 'intermediate', intensity: 'moderate', goal, exercises: allEx, exclude_ids: not, seed: 'bal' + k }).exercises;
+      const base = wlib.GOAL_SCHEME[goal].sets;
+      const est = (r) => fit.planMinutes(r, () => false, 15);
+      let rows = fit.fitToDuration(gen([]).map((x) => wr({ ...x, sets: base })), T, { isCardio: () => false, cardioMin: 15, baseSets: base, groupOf, more: (taken) => { const c = gen(taken).filter((x) => !taken.includes(x.exercise_id))[0]; return c ? wr(c) : null; } });
+      rows = fit.balanceSets(fit.trimSets(rows, T, () => false, est), T, () => false, est);
+      const tag = `${groups[0]}/${goal}/${T}/${k}`;
+      if (est(rows) > T) inv.push(`${tag}: no cabe (${est(rows).toFixed(1)})`);
+      if (rows.some((x) => x.sets < fit.MIN_SETS)) inv.push(`${tag}: menos de ${fit.MIN_SETS} series`);
+      if (rows.some((a) => rows.some((b) => a.rest_sec > b.rest_sec && a.sets < b.sets))) inv.push(`${tag}: un grande con menos series que un pequeño`);
+    }
+    eq(inv, [], 'series: en 192 planes, el ejercicio grande nunca lleva menos series que uno pequeño, y todo cabe');
+  }
+
+  // Entrenos al azar (reproducibles): tras CADA acción se comprueban las reglas.
+  const bad = new Set();
+  let actions = 0, finished = 0;
+  for (let seed = 1; seed <= 600; seed++) {
+    const rnd = wlib.seededRandom('r237-' + seed);
+    const pick = (l) => l[Math.floor(rnd() * l.length)];
+    const ids = Object.keys(EQ).sort(() => rnd() - 0.5);
+    const rowOf = (id) => R(id, 2 + Math.floor(rnd() * 3), pick([5, 8, 10, 12]), info(id).bodyweight || info(id).cardio ? 0 : snap(id, 8 + rnd() * 90));
+    const free = seed % 4 === 0;
+    const noRaise = seed % 5 === 0;
+    let st = free ? { ...w.startFree(0, 45), adapt: 'full' } : mk(...ids.slice(0, 3 + Math.floor(rnd() * 3)).map(rowOf));
+    if (noRaise) st = { ...st, adapt: 'noRaise' };
+    const spare = ids.slice(6);
+    let now = 1000;
+    const fail = (m) => bad.add(`${m} (semilla ${seed})`);
+    for (let k = 0; k < 90 && !st.finished; k++) {
+      const before = st;
+      const doneBefore = JSON.stringify(before.ex.flatMap((e) => e.sets.filter((x) => x.done_at).map((x) => [e.id, x.reps, x.kg, x.done_at])).sort((p, q) => p[3] - q[3]));
+      const c = w.current(st);
+      const roll = rnd();
+      let act = '';
+      now += 1000;
+      if (!c) {
+        if (!free) { fail('plan sin terminar y sin serie'); break; }
+        const left = ids.filter((id) => !st.ex.some((e) => e.id === id));
+        if (st.ex.length && (roll < 0.6 || !left.length)) {
+          if (st.ex.length && st.ex[st.ex.length - 1].sets.length > 6) { st = w.endNow(st, now); act = 'fin'; }
+          else { const last = st.ex.length - 1; st = al.adaptLoad(w.addSet(st), last, steps(st.ex[last].id)); act = 'otra'; }
+        } else if (left.length) {
+          const add = w.addFree(st, w.exerciseFromRow(rowOf(left[0]), info, 10));
+          st = st.ex.some((e) => e.sets.some((x) => x.warm)) ? add : w.addWarmup(add, snap);
+          act = 'nuevo';
+        }
+      } else if (w.restLeft(st, now) > 0 && roll < 0.35) {
+        const e = st.ex[c.ei], x = e.sets[c.si];
+        if (rnd() < 0.5 && !e.cardio) { st = w.setNext(st, 'reps', Math.max(1, x.reps + pick([-1, 1]))); act = 'editar reps'; }
+        else if (!e.bodyweight) { st = w.setNext(st, 'kg', pick([steps(e.id).next, steps(e.id).prev])(x.kg)); act = 'editar kg'; }
+        if (st.restUntil !== before.restUntil) fail('editar en el descanso movió el contador');
+      } else if (roll < 0.45) {
+        st = w.addRest(st, 15, now); act = '+15';
+      } else if (roll < 0.52) {
+        st = w.rewarm(w.laterExercise(st, c.ei), snap); act = 'más tarde';
+      } else if (roll < 0.58) {
+        st = w.rewarm(w.moveExercise(st, Math.floor(rnd() * st.ex.length), Math.floor(rnd() * st.ex.length)), snap); act = 'mover';
+      } else if (roll < 0.64 && spare.some((id) => !st.ex.some((e) => e.id === id))) {
+        const cur = st.ex[c.ei];
+        const id = spare.find((y) => !st.ex.some((e) => e.id === y));
+        const pw = w.pendingWork(cur);
+        const row = { ...rowOf(id), sets: Math.max(1, pw.left), reps: (pw.set.plan ?? pw.set.reps) || 10 };
+        const bw = w.pendingWork(cur).left;
+        st = w.rewarm(w.swapExercise(st, c.ei, w.exerciseFromRow(row, info, 10)), snap); act = 'cambiar';
+        const nu = st.ex.find((e) => e.id === id);
+        if (nu && !nu.cardio && bw > 0 && nu.sets.filter((x) => !x.warm).length !== bw) fail('cambiar: otro número de series de trabajo');
+        if (nu && !nu.cardio && !nu.hold && nu.sets.some((x) => !x.warm && x.reps !== row.reps)) fail('cambiar: otras repeticiones');
+      } else {
+        const e0 = st.ex[c.ei];
+        st = w.skipRest(st);
+        if (rnd() < 0.4 && !e0.cardio && !e0.hold) st = w.setField(st, 'reps', Math.max(1, e0.sets[c.si].reps + pick([-3, -2, -1, 1, 2])));
+        const did = st.ex[c.ei].sets[c.si];
+        st = al.adaptLoad(w.completeSet(st, now), c.ei, steps(e0.id)); act = 'serie';
+        const after = st.ex[c.ei].sets.find((x) => !x.done_at && !x.warm);
+        if (after && !did.warm && !e0.bodyweight && !e0.hold && !e0.cardio) {
+          const target = st.ex[c.ei].sets[c.si].plan;
+          if (did.reps < target && after.kg > did.kg) fail('reps falladas y el peso sube');
+          if (after.kg > steps(e0.id).next(did.kg)) fail('sube más de un escalón');
+          if (noRaise && after.kg > did.kg) fail('cansado / semana ligera y el peso sube');
+          if (after.reps !== (after.plan ?? after.reps)) fail('la siguiente serie no vuelve a su objetivo');
+        }
+      }
+      actions++;
+      const tot = w.totalSets(st), nSet = w.setNumber(st);
+      if (tot && (nSet < 1 || nSet > tot)) fail(`contador ${nSet}/${tot} tras ${act}`);
+      if (tot && !st.finished && w.current(st) && nSet !== w.doneSets(st) + 1) fail(`contador no es la serie que toca tras ${act}`);
+      const doneNow = st.ex.flatMap((e) => e.sets.filter((x) => x.done_at).map((x) => [e.id, x.reps, x.kg, x.done_at])).sort((p, q) => p[3] - q[3]);
+      const kept = JSON.stringify(doneNow.slice(0, JSON.parse(doneBefore).length));
+      if (kept !== doneBefore) fail(`lo hecho cambió tras ${act}`);
+      for (const e of st.ex) {
+        if (!e.sets.length) fail(`ejercicio sin series tras ${act}`);
+        for (const x of e.sets) if (!e.bodyweight && x.kg > 0 && Math.abs(snap(e.id, x.kg) - x.kg) > 0.01) fail(`peso que no existe: ${e.id} ${x.kg} tras ${act}`);
+      }
+      if (st.ex.filter((e) => e.sets.some((x) => x.warm && !x.done_at)).length > 1) fail(`series ligeras en dos ejercicios tras ${act}`);
+      if (['más tarde', 'mover', 'cambiar'].includes(act)) {
+        const firstW = st.ex.findIndex((e) => !e.bodyweight && !e.cardio && !e.hold && w.pendingWork(e).left > 0);
+        const warmE = st.ex.findIndex((e) => e.sets.some((x) => x.warm && !x.done_at));
+        if (warmE >= 0 && warmE !== firstW) {
+          const started = st.ex.some((e) => !e.bodyweight && e.sets.some((x) => x.done_at && !x.warm));
+          if (!started) fail(`series ligeras en un ejercicio posterior tras ${act}`);
+        }
+      }
+    }
+    if (st.finished) finished++;
+  }
+  ok(actions > 10000 && finished > 200, `al azar: 600 entrenos, ${actions} acciones, ${finished} terminados`);
+  eq([...bad].slice(0, 8), [], 'al azar: contador, pesos reales, series ligeras, lo hecho y el descanso, siempre coherentes');
 }
 
 // R-216: semana de descarga sugerida.

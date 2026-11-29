@@ -10,7 +10,7 @@
  * Lógica pura: lib/webSession y lib/webLog.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, Linking, Platform, Pressable, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme-context';
 import type { Lang } from '../i18n';
@@ -33,10 +33,11 @@ import { ChangeSheet, type ChangeHit } from '../components/ChangeSheet';
 import { pickTip } from '../lib/restTips';
 import { useLiveBpm } from '../lib/hrStore';
 import { scheduleRestAlert, cancelRestAlert, onRestAction, setRestActionLabels } from '../lib/restAlert';
-import { perHand, fmtKg, loadFor, stepWeight } from '../lib/plates';
+import { perHand, fmtKg, snapWeight, stepWeight } from '../lib/plates';
+import { adaptLoad, type LoadSteps } from '../lib/autoLoad';
 import { extraStreak, entryFromSession, loadLog, mergeLog, saveLog, toJson, toText, type LogEntry } from '../lib/webLog';
 import {
-  addExtra, addFree, addRest, addSet, addWarmup, holdHeld, clock, completeSet, current, doneSets, endNow, extraDone, laterExercise, lastDoneEi, moveExercise, restLeft, setField, setPos, skipRest, swapExercise, totalSets, workDone, workTotal,
+  addExtra, addFree, addRest, addSet, addWarmup, buzzOnRestEnd, holdHeld, clock, completeSet, current, doneSets, endNow, extraDone, laterExercise, lastDoneEi, moveExercise, rewarm, restLeft, setField, setNext, setNumber, setPos, setRuns, skipRest, swapExercise, totalSets,
   type WsExercise, type WsState,
 } from '../lib/webSession';
 
@@ -131,6 +132,8 @@ export function WebSession({
     onState?.(s);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s]);
+  // R-234: si cambias la próxima serie en el descanso, el aviso lleva los valores nuevos.
+  const nextKey = (() => { const n = current(s); const x = n ? s.ex[n.ei].sets[n.si] : null; return n && x ? `${s.ex[n.ei].id}:${n.si}:${x.reps}:${x.kg}` : ''; })();
   // iPhone con la pantalla bloqueada: aviso al acabar el descanso (en la web no hace nada).
   useEffect(() => {
     if (s.restUntil && s.restUntil > Date.now()) {
@@ -145,19 +148,28 @@ export function WebSession({
         thread: `workout-${s.started}`,
       });
     } else void cancelRestAlert();
-  }, [s.restUntil, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.restUntil, nextKey, t]); // eslint-disable-line react-hooks/exhaustive-deps
   // R-212: "+15 s" desde la pantalla bloqueada alarga el descanso de la sesión.
   useEffect(() => {
     setRestActionLabels({ add15: '+15 s' });
     return onRestAction((sec) => setS((x) => addRest(x, sec, Date.now())));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // Fin del descanso: vibra / suena y vuelve a la serie.
+  // R-231: cuándo pasó la app a primer plano (null = en segundo plano). Bajar el
+  // centro de notificaciones ("inactive") sigue siendo primer plano. Web: siempre 0.
+  const [openedAt, setOpenedAt] = useState<number | null>(() => (Platform.OS === 'web' ? 0 : AppState.currentState === 'background' ? null : Date.now()));
   useEffect(() => {
-    if (s.restUntil && left === 0) {
-      restDone();
-      setS((x) => skipRest(x));
-    }
-  }, [left, s.restUntil]);
+    if (Platform.OS === 'web') return;
+    const sub = AppState.addEventListener('change', (st) => setOpenedAt((x) => (st === 'background' ? null : x ?? Date.now())));
+    return () => sub.remove();
+  }, []);
+  // Fin del descanso: vibra / suena y vuelve a la serie. En segundo plano no se
+  // toca nada (avisa la notificación, y quitar el descanso la cancelaría); al
+  // volver se pasa a la serie sin vibrar tarde (R-231).
+  useEffect(() => {
+    if (!s.restUntil || left !== 0 || openedAt === null) return;
+    if (Platform.OS === 'web' || buzzOnRestEnd(s.restUntil, openedAt, Date.now())) restDone();
+    setS((x) => skipRest(x));
+  }, [left, s.restUntil, openedAt]);
 
   const elapsed = ((s.finished ?? now) - s.started) / 1000;
   const [picking, setPicking] = useState(false);
@@ -184,14 +196,15 @@ export function WebSession({
     setInlineVideo(false);
     setHoldEnd(null);
   }, [setKey]);
-  // Aguante cumplido: vibración y serie hecha (con los segundos planeados).
+  // Aguante cumplido: vibración y serie hecha (con los segundos planeados). Si acabó con
+  // la app fuera, al volver no vibra tarde y el descanso cuenta desde que acabó (R-237).
   useEffect(() => {
-    if (holdEnd == null || holdLeft !== 0) return;
+    if (holdEnd == null || holdLeft !== 0 || openedAt === null) return;
     setHoldEnd(null);
-    restDone();
-    tapDone();
+    if (Platform.OS === 'web' || buzzOnRestEnd(holdEnd, openedAt, Date.now())) restDone();
+    tapDone(undefined, holdEnd);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [holdLeft, holdEnd]);
+  }, [holdLeft, holdEnd, openedAt]);
   const name = (id: string) => {
     const r = byId.get(id);
     return r ? exName(r, lang) : id;
@@ -226,18 +239,18 @@ export function WebSession({
   const setLine = (x: { reps: number; kg: number; min?: number }, id: string, bw: boolean) =>
     x.min ? `${x.min} min` : isHold(id) ? (bw || !x.kg ? `${x.reps}\u00a0s` : `${x.reps}\u00a0s · ${kgText(x.kg, id)}`) : bw || !x.kg ? `${x.reps} reps` : `${x.reps} reps · ${kgText(x.kg, id)}`;
 
-  /** "Serie 2 de 3" sin contar el calentamiento; "Calentamiento 1 de 2" en las ligeras (R-214). */
+  /** "Serie 2 de 5": las ligeras del principio son series normales en pantalla (R-230). */
   const posText = (e: WsExercise, si: number) => {
     const q = setPos(e, si);
-    return q.warm ? t('ws_warm_of', { n: q.n, total: q.total }) : t('ws_set_of', { n: q.n, total: q.total });
+    return t('ws_set_of', { n: q.n, total: q.total });
   };
   // Durante la SERIE, "Siguiente" es lo que viene tras ella. Durante el
   // DESCANSO la serie actual ya avanzó: lo siguiente ES la serie actual (R-158).
   const after = (() => {
     if (!c || !ex) return null;
-    if (c.si + 1 < ex.sets.length) return { same: true, text: posText(ex, c.si + 1) };
+    if (c.si + 1 < ex.sets.length) return null; // R-236: la serie ya se ve arriba; solo se anuncia otro ejercicio
     const nx = s.ex[c.ei + 1];
-    return nx ? { same: false, text: name(nx.id) } : null;
+    return nx ? { text: name(nx.id) } : null;
   })();
   const restSame = c != null && lastDoneEi(s) === c.ei;
 
@@ -287,21 +300,35 @@ export function WebSession({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.finished]);
 
+  /** Solo pesos que existen (R-171). */
+  const stepsFor = (id: string): LoadSteps => {
+    const r = byId.get(id);
+    return { next: (kg) => stepWeight(r?.equipment, kg, 1, r?.name_en), prev: (kg) => stepWeight(r?.equipment, kg, -1, r?.name_en) };
+  };
+  /** Tras cambiar el orden o un ejercicio, las series ligeras van con el primero con peso (R-237). */
+  const reorder = (f: (x: WsState) => WsState) => setS((x) => rewarm(f(x), (id, kg) => snapWeight(byId.get(id)?.equipment, kg, byId.get(id)?.name_en)));
   const done = doneSets(s);
-  // Contador y barra: solo series de trabajo (el calentamiento no infla "1/16").
-  const workN = workDone(s);
-  const workOf = workTotal(s);
+  // Todas las series, también las ligeras (R-230). El contador enseña la serie que toca
+  // (R-235); la barra, lo ya hecho.
+  const setsOf = totalSets(s);
   const close = () => (done ? setConfirm(true) : onExit());
   /** `held`: segundos aguantados si un aguante se para antes (solo esa serie). */
-  const tapDone = (held?: number) => {
+  const tapDone = (held?: number, at = Date.now()) => {
     primeWebAlerts(); // el toque desbloquea el pitido / háptico del descanso
     setTip((x) => pickTip(x));
     // Mismo instante para la serie y el reloj: si no, el tic de 250 ms va por
     // detrás y el descanso empieza un segundo por encima (1:31 con 90 s).
-    const at = Date.now();
-    setNow(at);
-    setS((x) => completeSet(held != null ? holdHeld(x, held) : x, at));
+    setNow(Date.now());
+    setS((x) => {
+      if (restLeft(x, at) > 0) return x; // doble toque: la segunda serie no se da por hecha (R-237)
+      const ei = current(x)?.ei;
+      const n = completeSet(held != null ? holdHeld(x, held) : x, at);
+      // R-232: la siguiente serie, con el peso adaptado a lo que acabas de hacer.
+      return ei == null ? n : adaptLoad(n, ei, stepsFor(x.ex[ei].id));
+    });
   };
+  /** Entreno libre: otra serie, también con el peso adaptado. */
+  const another = () => setS((x) => (x.ex.length ? adaptLoad(addSet(x), x.ex.length - 1, stepsFor(x.ex[x.ex.length - 1].id)) : x));
 
   // ---------- Resumen ----------
   if (s.finished) {
@@ -347,7 +374,7 @@ export function WebSession({
         ) : null}
         <View style={styles.stats}>
           <Stat value={String(Math.max(1, Math.round(elapsed / 60)))} label="min" />
-          <Stat value={String(workN)} label={t('workout_sets_done')} />
+          <Stat value={String(done)} label={t('workout_sets_done')} />
         </View>
         {/* Extra mile: la acción principal hasta hacerla; luego, compartir la racha. */}
         {offerExtra ? (
@@ -377,13 +404,15 @@ export function WebSession({
         ) : null}
         <View style={[styles.card, { borderColor: p.border, backgroundColor: p.card }]}>
           {s.ex.map((x, i) => {
-            const hechas = x.sets.filter((y) => y.done_at && !y.warm); // el calentamiento no cuenta en el resumen
+            // Una línea por cada tanda de series iguales: nunca "5 × 10" con un solo peso si hubo varios (R-232).
+            const partes = setRuns(x.sets.filter((y) => y.done_at)).map((r) => `${r.n} × ${setLine(r.set, x.id, x.bodyweight)}`);
             return (
               <View key={`${x.id}-${i}`} style={[styles.sumRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border }]}>
                 {/* Nombre entero arriba y lo hecho debajo (nada de "Incline dumbbell …"). */}
-                <Text style={[styles.sumName, { color: hechas.length ? p.text : p.dim }]}>{name(x.id)}</Text>
+                <Text style={[styles.sumName, { color: partes.length ? p.text : p.dim }]}>{name(x.id)}</Text>
                 <Text style={[styles.sumSets, { color: p.secondary }]}>
-                  {[x.extra ? 'Extra mile' : null, hechas.length ? `${hechas.length} × ${setLine(hechas[hechas.length - 1], x.id, x.bodyweight)}` : t('ws_not_done')].filter(Boolean).join(' · ')}
+                  {/* Con varios pesos, "Extra mile" en su propia línea (no pegado al primero). */}
+                  {[x.extra ? 'Extra mile' : null, partes.length ? partes.join('\n') : t('ws_not_done')].filter(Boolean).join(partes.length > 1 ? '\n' : ' · ')}
                 </Text>
               </View>
             );
@@ -431,10 +460,11 @@ export function WebSession({
             </View>
           ) : null}
         </View>
-        <Text style={[styles.count, { color: p.secondary }]}>{workOf ? t('ws_sets_count', { done: workN, total: workOf }) : ''}</Text>
+        <Text style={[styles.count, { color: p.secondary }]}>{setsOf ? t('ws_sets_count', { done: setNumber(s), total: setsOf }) : ''}</Text>
       </View>
       <View style={[styles.bar, { backgroundColor: p.border }]}>
-        <View style={[styles.barFill, { backgroundColor: p.text, width: `${(workN / Math.max(1, workOf)) * 100}%` }]} />
+        {/* En Libre no hay total: una barra siempre llena no dice nada. */}
+        <View style={[styles.barFill, { backgroundColor: p.text, opacity: s.free ? 0 : 1, width: `${(done / Math.max(1, setsOf)) * 100}%` }]} />
       </View>
 
       {confirm ? (
@@ -459,11 +489,38 @@ export function WebSession({
             <Outline label="+15 s" a11y={t('rest_add15')} onPress={() => setS((x) => addRest(x, 15, Date.now()))} />
             <Outline label={t('rest_skip')} a11y={t('rest_skip_a11y')} onPress={() => setS((x) => skipRest(x))} />
           </View>
-          {restSame ? (
-            <Text style={[styles.next, { color: p.secondary }]}>
-              {t('ws_next', { what: posText(ex, c.si) })}
-            </Text>
+          {/* Otro ejercicio: su nombre, una sola vez, justo encima de SUS reps y peso (R-237).
+              Mismo ejercicio: nada, la serie que toca ya está arriba (R-236). */}
+          {restSame ? null : (
+            <View style={styles.upNext}>
+              <Text style={[styles.label, { color: p.secondary }]}>{t('ws_up_next')}</Text>
+              <Text style={[styles.upNextName, { color: p.text }]} accessibilityRole="header">{name(ex.id)}</Text>
+            </View>
+          )}
+          {/* R-232: solo si el peso ha cambiado; se lee antes que el peso nuevo. */}
+          {restSame && s.loadWhy ? (
+            <Text style={[styles.loadWhy, { color: p.text }]} accessibilityLiveRegion="polite">{t(`load_${s.loadWhy}`)}</Text>
           ) : null}
+          {/* R-234: la próxima serie, a la vista y editable sin parar el descanso. */}
+          <View style={[styles.steppers, restSame && !s.loadWhy ? { marginTop: 24 } : { marginTop: 12 }]}>
+            {ex.cardio ? (
+              <Stepper value={`${set.min}`} unit="min" onMinus={() => setS((x) => setNext(x, 'min', Math.max(1, (set.min || 0) - 5)))} onPlus={() => setS((x) => setNext(x, 'min', (set.min || 0) + 5))} />
+            ) : ex.hold ? (
+              <Stepper value={`${set.reps}`} unit="s" onMinus={() => setS((x) => setNext(x, 'reps', Math.max(5, set.reps - 5)))} onPlus={() => setS((x) => setNext(x, 'reps', set.reps + 5))} />
+            ) : (
+              <Stepper value={`${set.reps}`} unit="reps" onMinus={() => setS((x) => setNext(x, 'reps', set.reps - 1))} onPlus={() => setS((x) => setNext(x, 'reps', set.reps + 1))} />
+            )}
+            {!ex.bodyweight ? (
+              <Stepper
+                value={fmtKg(set.kg, lang)}
+                wide
+                unit={perHand(e) ? t('web_kg_hand', { kg: '' }).trim() : 'kg'}
+                onMinus={() => setS((x) => setNext(x, 'kg', stepsFor(ex.id).prev(set.kg)))}
+                onPlus={() => setS((x) => setNext(x, 'kg', stepsFor(ex.id).next(set.kg)))}
+              />
+            ) : null}
+          </View>
+          {!ex.bodyweight ? <View style={{ marginTop: 10 }}><LoadLine equipment={e?.equipment} kg={set.kg} name_en={e?.name_en} /></View> : null}
           <RestPreview
             tip={tip}
             onHowTo={setHowto}
@@ -473,11 +530,6 @@ export function WebSession({
               id: ex.id,
               group: e?.muscle_group || 'core',
               name: name(ex.id),
-              // El peso lo dice la línea de carga (si la hay): sin repetirlo.
-              line: ex.cardio ? `${set.min} min` : `${ex.sets.length} × ${setLine(set, ex.id, ex.bodyweight || !!loadFor(e?.equipment, set.kg, e?.name_en))}`,
-              equipment: e?.equipment,
-              name_en: e?.name_en,
-              kg: ex.bodyweight ? 0 : set.kg,
             }}
           />
         </View>
@@ -560,6 +612,7 @@ export function WebSession({
                 {!ex.bodyweight && holdLeft == null ? (
                   <Stepper
                     value={fmtKg(set.kg, lang)}
+                    wide
                     unit={perHand(e) ? t('web_kg_hand', { kg: '' }).trim() : 'kg'}
                     // Solo pesos que existen (R-171): mancuerna 12 → 14, barra de 2,5 en 2,5.
                     onMinus={() => setS((x) => setField(x, 'kg', stepWeight(e?.equipment, set.kg, -1, e?.name_en)))}
@@ -593,9 +646,9 @@ export function WebSession({
               ) : null}
               <Text style={[styles.exName, { color: p.text }]} accessibilityRole="header">{name(s.ex[s.ex.length - 1].id)}</Text>
               <Text style={[styles.next, { color: p.secondary, marginTop: 6 }]}>
-                {t('free_done_sets', { count: s.ex[s.ex.length - 1].sets.filter((x) => x.done_at && !x.warm).length })}
+                {t('free_done_sets', { count: s.ex[s.ex.length - 1].sets.filter((x) => x.done_at).length })}
               </Text>
-              <Primary label={t('free_another')} onPress={() => setS((x) => addSet(x))} />
+              <Primary label={t('free_another')} onPress={another} />
               <View style={[styles.row2, { marginTop: 12 }]}>
                 <Outline label={t('free_next')} onPress={() => setPicking(true)} />
                 <Outline label={t('free_finish')} onPress={() => setS((x) => endNow(x, Date.now()))} />
@@ -633,11 +686,11 @@ export function WebSession({
             search={onSearch ? (q) => onSearch(ex, s.ex.map((x) => x.id), q) : undefined}
             onSwap={(id) => {
               const a = alts.find((x) => x.id === id) ?? onBuildAlt?.(ex, id);
-              if (a) setS((x) => swapExercise(x, c.ei, a));
+              if (a) reorder((x) => swapExercise(x, c.ei, a));
               setChanging(false);
             }}
-            onLater={lastPending > c.ei ? () => { setS((x) => laterExercise(x, c.ei)); setChanging(false); } : null}
-            onMove={(from, to) => setS((x) => moveExercise(x, from, to))}
+            onLater={lastPending > c.ei ? () => { reorder((x) => laterExercise(x, c.ei)); setChanging(false); } : null}
+            onMove={(from, to) => reorder((x) => moveExercise(x, from, to))}
             onClose={() => setChanging(false)}
             restLeft={left > 0 ? left : undefined}
           />
@@ -657,7 +710,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function Stepper({ value, unit, onMinus, onPlus }: { value: string; unit: string; onMinus: () => void; onPlus: () => void }) {
+function Stepper({ value, unit, wide, onMinus, onPlus }: { value: string; unit: string; /** Peso: sitio para "102,5". */ wide?: boolean; onMinus: () => void; onPlus: () => void }) {
   const { p } = useTheme();
   const { t } = useTranslation();
   const btn = (sign: '−' | '+', on: () => void) => (
@@ -675,8 +728,9 @@ function Stepper({ value, unit, onMinus, onPlus }: { value: string; unit: string
   return (
     <View style={styles.stepper}>
       {btn('−', onMinus)}
-      <View style={styles.stepVal}>
-        <Text style={[styles.stepNum, { color: p.text }]}>{value}</Text>
+      <View style={[styles.stepVal, { width: wide ? 68 : 56 }]}>
+        {/* "102,5" cabe entre los botones también en un iPhone pequeño (R-237). */}
+        <Text style={[styles.stepNum, { color: p.text, fontSize: value.length > 4 ? 22 : value.length > 3 ? 26 : 30 }]} numberOfLines={1}>{value}</Text>
         <Text style={[styles.stepUnit, { color: p.secondary }]}>{unit}</Text>
       </View>
       {btn('+', onPlus)}
@@ -741,17 +795,23 @@ const styles = StyleSheet.create({
   exName: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5, textAlign: 'center', marginTop: 12, lineHeight: 31 },
   label: { fontSize: 13, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
   // Reps y kg lado a lado: "Serie hecha" cabe en la pantalla del móvil sin desplazar.
-  steppers: { marginTop: 20, flexDirection: 'row', gap: 12, width: '100%' },
-  stepper: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  // Medidas fijas: los botones no se mueven al cambiar el número. Juntos caben desde
+  // 360 px; en pantallas más estrechas, uno debajo del otro (R-237).
+  steppers: { marginTop: 20, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 8, rowGap: 14, width: '100%' },
+  // Arriba, no centrado: si la unidad ocupa 2 líneas ("kg por mano"), los números siguen alineados.
+  stepper: { flexGrow: 1, flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 2 },
   stepBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   signH: { position: 'absolute', width: 18, height: 2, borderRadius: 1 },
   signV: { position: 'absolute', width: 2, height: 18, borderRadius: 1 },
-  stepVal: { minWidth: 56, flexShrink: 1, alignItems: 'center' },
+  stepVal: { alignItems: 'center', paddingTop: 4 },
   stepNum: { fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'], lineHeight: 36 },
   stepUnit: { fontSize: 13, marginTop: 2, textAlign: 'center' },
   primary: { marginTop: 24, minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   primaryText: { fontSize: 18, fontWeight: '800' },
   next: { fontSize: 15, marginTop: 16, textAlign: 'center' },
+  upNext: { alignItems: 'center', gap: 4, marginTop: 24 },
+  upNextName: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, textAlign: 'center' },
+  loadWhy: { fontSize: 15, fontWeight: '700', marginTop: 24, textAlign: 'center' },
   rest: { fontSize: 96, fontWeight: '800', letterSpacing: -2, fontVariant: ['tabular-nums'], marginVertical: 16 },
   row2: { flexDirection: 'row', gap: 12, alignSelf: 'stretch' },
   outline: { flex: 1, minHeight: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

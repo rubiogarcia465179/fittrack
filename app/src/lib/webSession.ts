@@ -4,12 +4,12 @@
  * una serie cada vez → "Serie hecha" → descanso con cuenta atrás → siguiente.
  * Los tiempos son marcas de Date.now() (ms); la pantalla solo los pinta.
  */
-import { liveRest, type RestWhy } from './rest';
+import { LIGHT_REST, liveRest, workSec, type RestWhy } from './rest';
 export interface WsSet {
   reps: number;
   /** Reps previstas al crear la sesión (R-208: si haces menos, descansas más). */
   plan?: number;
-  /** Serie de calentamiento (R-214): más ligera, descanso corto, no se guarda en el historial. */
+  /** Serie ligera del principio (R-214, R-230): en pantalla es una serie más; descanso corto y no se guarda en el historial. */
   warm?: boolean;
   kg: number;
   /** Cardio: minutos (reps y kg = 0). */
@@ -29,6 +29,8 @@ export interface WsExercise {
   extra?: boolean;
   /** Motivo del descanso de este ejercicio (R-208). */
   restWhy?: RestWhy;
+  /** Hoy ya se empieza con más peso que la última vez (R-232: menos margen para subir). */
+  raised?: boolean;
 }
 export interface WsState {
   started: number;
@@ -42,6 +44,10 @@ export interface WsState {
   restWhy?: RestWhy;
   /** R-220: entreno libre, decidido sobre la marcha (sin plan): al acabar una serie no termina; eliges. */
   free?: boolean;
+  /** R-232: adaptar el peso entre series ('noRaise' = cansado o semana ligera). Sin valor (test de marcas): no se toca. */
+  adapt?: 'full' | 'noRaise';
+  /** Si el peso de la siguiente serie ha cambiado (línea del descanso). */
+  loadWhy?: 'up' | 'down';
 }
 
 export interface WsPlanRow {
@@ -51,6 +57,8 @@ export interface WsPlanRow {
   rest_sec: number;
   recommended_weight_kg: number;
   rest_why?: RestWhy;
+  /** Motivo del peso (R-209); 'up' = más que la última vez. */
+  weight_why?: string;
 }
 
 export type WsInfo = (id: string) => { cardio: boolean; bodyweight: boolean; hold?: boolean };
@@ -63,6 +71,7 @@ export function exerciseFromRow(r: WsPlanRow, info: WsInfo, cardioMin: number): 
     ...(hold && !cardio ? { hold: true } : {}),
     rest: r.rest_sec,
     ...(r.rest_why ? { restWhy: r.rest_why } : {}),
+    ...(r.weight_why === 'up' ? { raised: true } : {}),
     cardio,
     bodyweight: bodyweight || cardio,
     sets: cardio
@@ -104,6 +113,31 @@ export function setField(s: WsState, field: 'reps' | 'kg' | 'min', value: number
   return { ...s, ex: s.ex.map((e, ei) => (ei !== c.ei ? e : { ...e, sets: e.sets.map((x, si) => ((warm ? si === c.si : si >= c.si) ? { ...x, [field]: v } : x)) })) };
 }
 
+/**
+ * R-234: cambiar la PRÓXIMA serie durante el descanso (el contador sigue). Las
+ * reps cambiadas aquí son el nuevo objetivo, no un resultado; en una serie
+ * ligera, el cambio se queda en ella.
+ */
+export function setNext(s: WsState, field: 'reps' | 'kg' | 'min', value: number): WsState {
+  const c = current(s);
+  if (!c) return s;
+  const { loadWhy: _old, ...n } = setField(s, field, value);
+  if (field !== 'reps') return n;
+  const warm = !!s.ex[c.ei].sets[c.si].warm;
+  return { ...n, ex: n.ex.map((e, ei) => (ei !== c.ei ? e : { ...e, sets: e.sets.map((x, si) => ((warm ? si === c.si : si >= c.si) ? { ...x, plan: x.reps } : x)) })) };
+}
+
+/** Series seguidas iguales (reps, kg y minutos), para no resumir pesos distintos como uno solo. */
+export function setRuns(sets: WsSet[]): { n: number; set: WsSet }[] {
+  const out: { n: number; set: WsSet }[] = [];
+  for (const x of sets) {
+    const p = out[out.length - 1];
+    if (p && p.set.reps === x.reps && p.set.kg === x.kg && p.set.min === x.min) p.n++;
+    else out.push({ n: 1, set: x });
+  }
+  return out;
+}
+
 /** Aguante terminado antes: guarda los segundos aguantados SOLO en esta serie (las siguientes siguen con su plan). */
 export function holdHeld(s: WsState, sec: number): WsState {
   const c = current(s);
@@ -128,15 +162,18 @@ export const doneSets = (s: WsState) => s.ex.reduce((a, e) => a + e.sets.filter(
 export function completeSet(s: WsState, now: number): WsState {
   const c = current(s);
   if (!c) return s;
+  // Libre (R-237): no hay plan, así que las reps que eliges en la primera serie SON el
+  // objetivo (8 en vez de 10 no es "fallar 2").
+  const chosen = !!s.free && !s.ex[c.ei].sets[c.si].warm && !s.ex[c.ei].sets.some((x) => x.done_at && !x.warm);
   const ex = s.ex.map((e, ei) =>
-    ei !== c.ei ? e : { ...e, sets: e.sets.map((x, si) => (si === c.si ? { ...x, done_at: now } : x)) },
+    ei !== c.ei ? e : { ...e, sets: e.sets.map((x, si) => (si === c.si ? { ...x, done_at: now, ...(chosen ? { plan: x.reps } : {}) } : x)) },
   );
   const next: WsState = { ...s, ex };
   if (!current(next)) {
     // R-220: entreno libre: descanso del ejercicio y a elegir (otra serie, otro ejercicio o terminar).
     if (s.free) {
       const e0 = s.ex[c.ei];
-      return { ...next, restUntil: e0.cardio ? null : now + (e0.sets[c.si].warm ? 60 : e0.rest) * 1000, restWhy: e0.restWhy || 'goal' };
+      return { ...next, restUntil: e0.cardio ? null : now + (e0.sets[c.si].warm ? LIGHT_REST : e0.rest) * 1000, restWhy: e0.restWhy || 'goal' };
     }
     return { ...next, restUntil: null, finished: now };
   }
@@ -144,8 +181,9 @@ export function completeSet(s: WsState, now: number): WsState {
   const e = s.ex[c.ei];
   const done = e.sets[c.si];
   // R-214: tras un calentamiento, 1 minuto (ni objetivo ni carga: aún no es la serie de verdad).
-  if (done.warm) return { ...next, restUntil: now + 60 * 1000, restWhy: 'warm' };
-  const left = s.target ? s.target - (now - s.started) / 60000 : null;
+  if (done.warm) return { ...next, restUntil: now + LIGHT_REST * 1000, restWhy: 'goal' };
+  // "Extra mile" va aparte del tiempo elegido: no es ir tarde (R-237).
+  const left = s.target && !e.extra ? s.target - (now - s.started) / 60000 : null;
   const r = liveRest(e.rest, e.restWhy || 'goal', {
     planned: done.plan ?? done.reps,
     done: done.reps,
@@ -155,10 +193,17 @@ export function completeSet(s: WsState, now: number): WsState {
   return { ...next, restUntil: now + r.sec * 1000, restWhy: r.why };
 }
 
-/** Minutos que faltan por hacer (≈ 40 s por serie + su descanso; cardio, sus minutos). */
+/**
+ * Minutos que faltan por hacer, con la MISMA cuenta que el plan (webFit): si no,
+ * un plan justo parecía ir tarde desde la primera serie y acortaba los descansos
+ * (R-233). Serie + su descanso (1 min en las ligeras) y 1 min por ejercicio sin empezar.
+ */
 export function workLeftMin(s: WsState): number {
   let sec = 0;
-  for (const e of s.ex) for (const x of e.sets) if (!x.done_at) sec += e.cardio ? (x.min || 0) * 60 : 40 + e.rest;
+  for (const e of s.ex) {
+    if (!e.sets.some((x) => x.done_at)) sec += 60;
+    for (const x of e.sets) if (!x.done_at) sec += e.cardio ? (x.min || 0) * 60 : workSec(x.reps) + (x.warm ? LIGHT_REST : e.rest);
+  }
   return sec / 60;
 }
 
@@ -166,6 +211,12 @@ export function workLeftMin(s: WsState): number {
 export function restLeft(s: WsState, now: number): number {
   return s.restUntil ? Math.max(0, Math.ceil((s.restUntil - now) / 1000)) : 0;
 }
+/**
+ * ¿Vibrar al acabar el descanso? (R-231) Solo si la app ya estaba abierta cuando
+ * acabó (`openedAt` = última vez que pasó a primer plano). Si acabó con el móvil
+ * bloqueado o en otra app, ya avisó la notificación: al volver, nada.
+ */
+export const buzzOnRestEnd = (restUntil: number, openedAt: number, now: number) => openedAt <= restUntil && now - restUntil < 3000;
 export const addRest = (s: WsState, sec: number, now: number): WsState =>
   s.restUntil ? { ...s, restUntil: Math.max(s.restUntil, now) + sec * 1000 } : s;
 export const skipRest = (s: WsState): WsState => ({ ...s, restUntil: null });
@@ -200,6 +251,16 @@ export function clock(sec: number): string {
 }
 
 /**
+ * Lo que queda de verdad de un ejercicio (R-237): series de trabajo sin hacer y la
+ * primera de ellas. Nunca una serie ligera: sus reps (8 o 4) no son el objetivo.
+ */
+export function pendingWork(e: WsExercise): { set: WsSet; left: number } {
+  const work = e.sets.filter((x) => !x.warm);
+  const todo = work.filter((x) => !x.done_at);
+  return { set: todo[0] ?? work[0] ?? e.sets[0], left: todo.length };
+}
+
+/**
  * Cambiar un ejercicio por otro parecido (R-177). Si ya había series hechas,
  * esas se quedan con el original (cuentan) y el nuevo hereda las que faltan.
  */
@@ -207,7 +268,7 @@ export function swapExercise(s: WsState, ei: number, repl: WsExercise): WsState 
   const old = s.ex[ei];
   if (!old) return s;
   const done = old.sets.filter((x) => x.done_at);
-  const left = old.sets.length - done.length;
+  const left = pendingWork(old).left; // sin las ligeras (R-237): esas las pone `rewarm`
   if (left <= 0) return s;
   const fresh: WsExercise = { ...repl, extra: old.extra, sets: Array.from({ length: left }, (_, i) => ({ ...repl.sets[Math.min(i, repl.sets.length - 1)], done_at: undefined })) };
   const ex = done.length
@@ -264,16 +325,34 @@ export function addWarmup(s: WsState, snap: (id: string, kg: number) => number):
   return { ...s, ex: s.ex.map((x, i) => (i === ei ? { ...x, sets: [...warm, ...x.sets] } : x)) };
 }
 
-/** Series de trabajo (sin calentamiento): total y hechas, para el contador de arriba. */
-export const workTotal = (s: WsState) => s.ex.reduce((a, e) => a + e.sets.filter((x) => !x.warm).length, 0);
-export const workDone = (s: WsState) => s.ex.reduce((a, e) => a + e.sets.filter((x) => !x.warm && x.done_at).length, 0);
-
-/** Posición de una serie sin contar el calentamiento: { warm, n, total }. */
-export function setPos(e: WsExercise, si: number): { warm: boolean; n: number; total: number } {
-  const w = e.sets.filter((x) => x.warm).length;
-  const isWarm = !!e.sets[si]?.warm;
-  return isWarm ? { warm: true, n: si + 1, total: w } : { warm: false, n: si + 1 - w, total: e.sets.length - w };
+/**
+ * Tras cambiar, posponer u ordenar ejercicios (R-237): las series ligeras van con el
+ * primer ejercicio con peso que queda, con SU peso; nunca con uno posterior. Si ya se
+ * hizo una serie de trabajo con peso, no se toca nada. Lo hecho no se borra.
+ */
+export function rewarm(s: WsState, snap: (id: string, kg: number) => number): WsState {
+  const loaded = (e: WsExercise) => !e.cardio && !e.bodyweight && !e.hold;
+  if (s.ex.some((e) => loaded(e) && e.sets.some((x) => x.done_at && !x.warm))) return s;
+  const ei = s.ex.findIndex((e) => loaded(e) && pendingWork(e).left > 0);
+  if (ei < 0) return s;
+  return {
+    ...s,
+    ex: s.ex.map((e, i) => {
+      if (i !== ei) return e.sets.some((x) => x.warm && !x.done_at) ? { ...e, sets: e.sets.filter((x) => !x.warm || x.done_at) } : e;
+      if (e.sets.some((x) => x.warm)) return e;
+      return { ...e, sets: [...warmupFor(pendingWork(e).set.kg, (kg) => snap(e.id, kg)), ...e.sets] };
+    }),
+  };
 }
+
+/**
+ * Número de serie que se enseña arriba (R-235): la que toca, también durante el
+ * descanso (descanso antes de la última = "21/21"). Al acabar todas, el total.
+ */
+export const setNumber = (s: WsState): number => Math.min(doneSets(s) + 1, totalSets(s));
+
+/** Posición de una serie. Las ligeras cuentan como una más (R-230): "Serie 1 de 5". */
+export const setPos = (e: WsExercise, si: number): { n: number; total: number } => ({ n: si + 1, total: e.sets.length });
 
 // ---------- R-220: entreno libre ----------
 

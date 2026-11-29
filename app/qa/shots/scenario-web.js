@@ -69,6 +69,7 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, sleep, evaluate }
     await tap('Set done');
     await sleep(900);
     if (await hasText('Up next')) break;
+    if (await hasText('Target reached')) await shot(n('6-descanso-sube')); // R-232
     await tapLabel('Skip rest');
     await sleep(300);
   }

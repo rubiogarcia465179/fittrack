@@ -37,8 +37,22 @@ export function entryFromSession(s: WsState, date: string, extra = false): LogEn
     // El calentamiento no se guarda (igual que en la app, R-214).
     const done = e.sets.filter((x) => x.done_at && !x.warm);
     if (!done.length) continue;
-    const last = done[done.length - 1];
-    ex.push(e.cardio ? { id: e.id, sets: 1, reps: 0, kg: 0, min: last.min || 0 } : { id: e.id, sets: done.length, reps: last.reps, kg: e.bodyweight ? 0 : last.kg });
+    if (e.cardio) {
+      ex.push({ id: e.id, sets: 1, reps: 0, kg: 0, min: done[done.length - 1].min || 0 });
+      continue;
+    }
+    // R-232: el peso cambia entre series → una línea por peso (nunca "4 × 10 · 75 kg" si solo una fue con 75).
+    let run: LogExercise | null = null;
+    for (const x of done) {
+      const kg = e.bodyweight ? 0 : x.kg;
+      if (run && run.kg === kg) {
+        run.sets++;
+        run.reps = x.reps;
+      } else {
+        run = { id: e.id, sets: 1, reps: x.reps, kg };
+        ex.push(run);
+      }
+    }
   }
   if (!ex.length) return null;
   const min = Math.max(1, Math.round(((s.finished ?? s.started) - s.started) / 60000));
@@ -148,10 +162,12 @@ export function extraStreak(flags: boolean[]): number {
 
 /** Entradas → forma de sesión (para `recentRows`: pesos de la próxima sesión). */
 export function asSessions(entries: LogEntry[]) {
-  return entries.map((e) => ({
-    date: e.date,
-    exercises: e.ex.map((x) => ({ exercise_id: x.id, sets: Array.from({ length: Math.max(1, x.sets) }, () => ({ reps: x.reps, weight_kg: x.kg })) })),
-  }));
+  return entries.map((e) => {
+    // Varias líneas del mismo ejercicio (una por peso) = un solo ejercicio.
+    const m = new Map<string, { reps: number; weight_kg: number }[]>();
+    for (const x of e.ex) m.set(x.id, [...(m.get(x.id) || []), ...Array.from({ length: Math.max(1, x.sets) }, () => ({ reps: x.reps, weight_kg: x.kg }))]);
+    return { date: e.date, exercises: [...m].map(([exercise_id, sets]) => ({ exercise_id, sets })) };
+  });
 }
 
 // ---- almacenamiento (solo este navegador) ----

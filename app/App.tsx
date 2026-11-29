@@ -35,7 +35,7 @@ import { saveHomePhoto } from './src/lib/homePhoto';
 import { savePhoto } from './src/lib/sessionPhotos';
 import type { WorkoutExtras } from './src/components/SaveWorkout';
 import { saveBackupFile } from './src/lib/backupFile';
-import { cancelRestAlert } from './src/lib/restAlert';
+import { cancelRestAlert, clearAlertsOnOpen } from './src/lib/restAlert';
 import { currentExerciseId } from './src/lib/merged-ids';
 import { connectHealth, healthProvider, readWorkoutStats, saveStrengthWorkout } from './src/lib/health';
 import { startHr, stopHr, resetHrSamples, collectHr } from './src/lib/hrStore';
@@ -74,6 +74,8 @@ export default function App() {
     }
   };
   const [tab, setTab] = useState<Tab>('dashboard');
+  // R-231: al abrir la app, fuera los avisos ya mostrados.
+  useEffect(() => clearAlertsOnOpen(), []);
   // R-196: un solo lenguaje de diseño, los colores de la web (tema Noche).
   return (
     <SafeAreaProvider>

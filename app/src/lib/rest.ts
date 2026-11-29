@@ -40,7 +40,7 @@ export const GOAL_REST: Record<Goal, number> = {
   abs: 45,
 };
 
-export type RestWhy = 'goal' | 'heavy' | 'compound' | 'light' | 'tired' | 'missed' | 'late' | 'warm';
+export type RestWhy = 'goal' | 'heavy' | 'compound' | 'light' | 'tired' | 'missed' | 'late';
 
 export const REST_MIN = 30;
 export const REST_MAX = 240;
@@ -121,20 +121,25 @@ export function liveRest(
   return { sec: clamp(sec), why };
 }
 
+/** Segundos de trabajo de una serie: ~3 s por repetición, entre 30 y 75 s (plan y sesión, la misma cuenta). */
+export const workSec = (reps: number) => Math.min(75, Math.max(30, reps * 3));
+/** Descanso tras una serie ligera del principio (s). */
+export const LIGHT_REST = 60;
+
 /**
- * Al crear el entreno: si con estos descansos no cabe en el tiempo elegido,
- * se acortan de 15 en 15 (el más largo primero) hasta caber o llegar al suelo.
+ * Último recurso al crear el entreno (R-233): si ni quitando series cabe en el
+ * tiempo, TODOS los descansos bajan en la misma proporción (con su suelo). Así
+ * los ejercicios grandes siguen descansando más (antes se recortaba siempre el
+ * más largo y todo acababa en ~1:30).
  */
 export function fitRests<T extends { rest_sec: number; rest_why?: RestWhy }>(rows: T[], targetMin: number, estimate: (rows: T[]) => number): T[] {
   let out = rows.map((r) => ({ ...r }));
-  for (let guard = 0; estimate(out) > targetMin && guard < 200; guard++) {
-    let best = -1;
-    out.forEach((r, i) => {
+  for (let pct = 95; estimate(out) > targetMin && pct >= 10; pct -= 5) {
+    out = rows.map((r) => {
       const floor = r.rest_why === 'heavy' ? 45 : REST_MIN;
-      if (r.rest_sec - 15 >= floor && (best < 0 || r.rest_sec > out[best].rest_sec)) best = i;
+      const sec = Math.min(r.rest_sec, Math.max(floor, step((r.rest_sec * pct) / 100)));
+      return sec < r.rest_sec ? { ...r, rest_sec: sec, rest_why: r.rest_why === 'heavy' ? ('heavy' as const) : ('late' as const) } : { ...r };
     });
-    if (best < 0) break;
-    out = out.map((r, i) => (i === best ? { ...r, rest_sec: r.rest_sec - 15, rest_why: r.rest_why === 'heavy' ? 'heavy' : 'late' } : r));
   }
   return out;
 }

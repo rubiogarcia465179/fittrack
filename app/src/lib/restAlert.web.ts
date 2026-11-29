@@ -12,3 +12,6 @@ export function onRestAction(_apply: (sec: number) => void): () => void {
   return () => undefined;
 }
 export async function cancelRestAlert(): Promise<void> {}
+export function clearAlertsOnOpen(): () => void {
+  return () => undefined;
+}

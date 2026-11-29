@@ -4,6 +4,8 @@
  * Estimación por ejercicio: series × (trabajo + descanso) + 1 min de
  * preparación (cambiar discos, ir a la máquina). Determinista.
  */
+import { workSec } from './rest';
+
 export interface FitRow {
   exercise_id: string;
   sets: number;
@@ -13,8 +15,6 @@ export interface FitRow {
   weight_source?: string;
 }
 
-/** Segundos de trabajo de una serie: ~3 s por repetición, entre 30 y 75 s. */
-const workSec = (reps: number) => Math.min(75, Math.max(30, reps * 3));
 export const SETUP_MIN = 1;
 export const MAX_SETS = 5;
 export const MIN_SETS = 2;
@@ -27,6 +27,19 @@ export function rowMinutes(r: FitRow, cardioMin?: number): number {
 
 export function planMinutes(rows: FitRow[], isCardio: (id: string) => boolean, cardioMin: number): number {
   return rows.reduce((a, r) => a + rowMinutes(r, isCardio(r.exercise_id) ? cardioMin : undefined), 0);
+}
+
+/**
+ * A quién se le quita una serie (R-237): al que más tiene; a igualdad, al que menos
+ * descanso pide (los pequeños antes que la sentadilla o el press) y, si no, al último.
+ */
+function setToCut<T extends FitRow>(rows: T[]): T | null {
+  let pick: T | null = null;
+  for (const r of rows) {
+    if (r.sets <= MIN_SETS) continue;
+    if (!pick || r.sets > pick.sets || (r.sets === pick.sets && r.rest_sec <= pick.rest_sec)) pick = r;
+  }
+  return pick;
 }
 
 /**
@@ -55,7 +68,7 @@ export function fitToDuration(
 
   // 1) Recortar si se pasa.
   for (let guard = 0; est() > target && guard < 100; guard++) {
-    const most = lifts().reduce<FitRow | null>((a, r) => (r.sets > MIN_SETS && (!a || r.sets > a.sets) ? r : a), null);
+    const most = setToCut(lifts());
     if (most && most.sets > opts.baseSets - 1) {
       most.sets--;
       continue;
@@ -78,7 +91,8 @@ export function fitToDuration(
   const fits = (extra: number) => est() + extra <= target;
   for (let guard = 0; target - est() >= 4 && guard < 100; guard++) {
     const ls = lifts();
-    const fewest = ls.reduce<FitRow | null>((a, r) => (!a || r.sets < a.sets ? r : a), null);
+    // A igualdad de series, la de más va al ejercicio grande (R-237).
+    const fewest = ls.reduce<FitRow | null>((a, r) => (!a || r.sets < a.sets || (r.sets === a.sets && r.rest_sec > a.rest_sec) ? r : a), null);
     const setMin = (r: FitRow) => (workSec(r.reps) + r.rest_sec) / 60;
     if (fewest && fewest.sets < opts.baseSets + 1 && fits(setMin(fewest))) {
       fewest.sets++;
@@ -101,6 +115,47 @@ export function fitToDuration(
       continue;
     }
     break;
+  }
+  return rows;
+}
+
+/**
+ * R-233: si con los descansos buenos no cabe, se quitan SERIES (de una en una,
+ * ver `setToCut`), nunca menos de MIN_SETS.
+ */
+export function trimSets<T extends FitRow>(input: T[], target: number, isCardio: (id: string) => boolean, estimate: (rows: T[]) => number): T[] {
+  const rows = input.map((r) => ({ ...r }));
+  for (let guard = 0; estimate(rows) > target && guard < 100; guard++) {
+    const most = setToCut(rows.filter((r) => !isCardio(r.exercise_id)));
+    if (!most) break;
+    most.sets--;
+  }
+  return rows;
+}
+
+/**
+ * R-237: un ejercicio grande (pide más descanso) nunca lleva menos series que uno
+ * pequeño: se las cambian. Si con el cambio no cabe en el tiempo, el pequeño pierde una.
+ */
+export function balanceSets<T extends FitRow>(input: T[], target: number, isCardio: (id: string) => boolean, estimate: (rows: T[]) => number): T[] {
+  const rows = input.map((r) => ({ ...r }));
+  for (let guard = 0; guard < 100; guard++) {
+    const lifts = rows.filter((r) => !isCardio(r.exercise_id)).sort((a, b) => b.rest_sec - a.rest_sec);
+    let big: T | undefined;
+    let small: T | undefined;
+    for (const a of lifts) {
+      small = lifts.find((b) => b.rest_sec < a.rest_sec && b.sets > a.sets);
+      if (small) {
+        big = a;
+        break;
+      }
+    }
+    if (!big || !small) break;
+    [big.sets, small.sets] = [small.sets, big.sets];
+    if (estimate(rows) > target) {
+      [big.sets, small.sets] = [small.sets, big.sets];
+      small.sets--;
+    }
   }
   return rows;
 }

@@ -2,8 +2,9 @@
  * Durante el descanso (R-164 / R-167):
  * - Si la siguiente serie es del MISMO ejercicio: un consejo al azar
  *   (respirar, beber, qué comer antes y después).
- * - Si toca OTRO ejercicio: su vista previa (dibujo en movimiento, nombre,
- *   series, cómo cargar el peso y "¿Cómo se hace?") para ir preparándolo.
+ * - Si toca OTRO ejercicio: su vista previa (dibujo en movimiento y "¿Cómo se
+ *   hace?") para ir preparándolo. Sin `line`, el nombre, las series y la carga ya
+ *   los enseña la pantalla y aquí no se repiten (R-237).
  *   "Cambiar" abre la hoja de cambiar para ESE ejercicio sin parar la cuenta
  *   atrás (R-188).
  * Lo usan la sesión de la web y la de la app.
@@ -22,7 +23,7 @@ export function RestPreview({
   compact = false,
 }: {
   /** Otro ejercicio a continuación (null = sigue el mismo → consejo). */
-  next: { id: string; group: string; name: string; line: string; equipment?: string; name_en?: string; kg: number } | null;
+  next: { id: string; group: string; name: string; line?: string; equipment?: string; name_en?: string; kg?: number } | null;
   /** Índice del consejo (1..TIP_COUNT). */
   tip: number;
   onHowTo: (id: string) => void;
@@ -65,8 +66,8 @@ export function RestPreview({
     </View>
   );
   return (
-    <View style={[styles.card, compact && styles.cardCompact, { borderColor: p.border }]}>
-      <Text style={[styles.tipLabel, { color: p.secondary }, compact && { marginBottom: 6 }]}>{t('ws_up_next')}</Text>
+    <View style={[styles.card, compact && styles.cardCompact, { borderColor: p.border }, !next.line && styles.bare]}>
+      {next.line ? <Text style={[styles.tipLabel, { color: p.secondary }, compact && { marginBottom: 6 }]}>{t('ws_up_next')}</Text> : null}
       <View style={compact ? styles.rowCompact : styles.col}>
         <Pressable
           accessibilityRole="button"
@@ -77,9 +78,13 @@ export function RestPreview({
           <ExerciseThumb id={next.id} group={next.group} size={art} color={p.text} animate />
         </Pressable>
         <View style={compact ? { flex: 1, gap: 2 } : { alignItems: 'center', gap: 4, marginTop: 12 }}>
-          <Text style={[styles.name, compact && { fontSize: 16, textAlign: 'left' }, { color: p.text }]} numberOfLines={2}>{next.name}</Text>
-          <Text style={[styles.line, { color: p.secondary }, compact && { textAlign: 'left' }]}>{next.line}</Text>
-          {!compact ? <LoadLine equipment={next.equipment} kg={next.kg} name_en={next.name_en} /> : null}
+          {next.line ? (
+            <>
+              <Text style={[styles.name, compact && { fontSize: 16, textAlign: 'left' }, { color: p.text }]} numberOfLines={2}>{next.name}</Text>
+              <Text style={[styles.line, { color: p.secondary }, compact && { textAlign: 'left' }]}>{next.line}</Text>
+              {!compact ? <LoadLine equipment={next.equipment} kg={next.kg ?? 0} name_en={next.name_en} /> : null}
+            </>
+          ) : null}
           {compact ? null : buttons}
         </View>
       </View>
@@ -94,6 +99,8 @@ const styles = StyleSheet.create({
   tipLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 8 },
   tipText: { fontSize: 17, lineHeight: 24 },
   card: { alignSelf: 'stretch', borderWidth: 1, borderRadius: 20, padding: 18, marginTop: 28, alignItems: 'center' },
+  // Solo el dibujo y sus botones: sin un marco dentro de otro.
+  bare: { borderWidth: 0, padding: 0, marginTop: 20 },
   cardCompact: { marginTop: 10, padding: 12, borderRadius: 14, alignItems: 'stretch' },
   col: { alignItems: 'center' },
   rowCompact: { flexDirection: 'row', alignItems: 'center', gap: 12 },

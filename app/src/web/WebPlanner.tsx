@@ -17,7 +17,7 @@ import { ThemeProvider, useTheme } from '../theme-context';
 import { LANGS, setLanguage, type Lang } from '../i18n';
 import { loadFonts } from '../lib/fonts';
 import { loadExercises, type Exercise } from '../data';
-import { COMPOUND_RE, VARIANT_RE, applyTired, exerciseFit, fitsMode, generateWorkout, holdSeconds, isBodyweightExercise, isHold, plannerAllows, movementKey, recentlyDoneIds, recentRows, repsForGoal, schemeFor, suggestAlternatives, weightForExercise, weightFromOneRm, type EquipmentMode, type WorkoutPlan } from '../lib/workout';
+import { COMPOUND_RE, TIRED_FROM, TIRED_TO, VARIANT_RE, applyTired, exerciseFit, fitsMode, generateWorkout, holdSeconds, isBodyweightExercise, isHold, plannerAllows, movementKey, recentlyDoneIds, recentRows, repsForGoal, schemeFor, suggestAlternatives, weightForExercise, weightFromOneRm, type EquipmentMode, type WorkoutPlan } from '../lib/workout';
 import { searchExercises } from '../lib/gym';
 import type { ChangeHit } from '../components/ChangeSheet';
 import { perHand, fmtKg, snapPlan, snapWeight, stepWeight } from '../lib/plates';
@@ -28,7 +28,7 @@ import { exName } from '../lib/names';
 import type { ExerciseRow, Experience, Goal } from '../lib/types';
 import type { BenchmarkRef, Session } from '../store';
 import { exerciseHistory, historyWeight } from '../lib/progression';
-import { fitRests, planRest } from '../lib/rest';
+import { LIGHT_REST, fitRests, planRest, workSec } from '../lib/rest';
 import { STRETCH_BY_ID, STRETCH_DURATIONS, planSeconds, planStretches, stretchLog, type Lang4, type StretchPlanRow, type StretchState } from '../lib/stretch';
 import { StretchSession } from './StretchSession';
 import { GroupGlyph } from '../components/GroupGlyph';
@@ -42,8 +42,8 @@ import type { WorkoutExtras } from '../components/SaveWorkout';
 import { ExerciseThumb } from '../components/ExerciseThumb';
 import { Chevron } from '../components/Chevron';
 import { WebSession } from './WebSession';
-import { fitToDuration, planMinutes } from '../lib/webFit';
-import { addWarmup, exerciseFromRow, startFree, startSession, warmupFor, type WsExercise, type WsState } from '../lib/webSession';
+import { balanceSets, fitToDuration, planMinutes, trimSets } from '../lib/webFit';
+import { addWarmup, exerciseFromRow, pendingWork, startFree, startSession, warmupFor, type WsExercise, type WsState } from '../lib/webSession';
 import { BENCH_CHOICES, benchmarksFromBench, benchmarksFromHistory, benchOneRm, intensityForLevel, levelFromBench, levelFromHistory, setsForLevel } from '../lib/benchEstimate';
 
 const BRAND_ICON = require('../../assets/logo-mark.png');
@@ -191,11 +191,12 @@ function Planner({ host }: { host?: PlannerHost }) {
     if (!host) return;
     void AsyncStorage.getItem(PREFS_KEY).then((raw) => {
       try {
-        const v = raw ? (JSON.parse(raw) as { goals?: Goal[]; duration?: number; mode?: EquipmentMode; tired?: boolean }) : {};
+        const v = raw ? (JSON.parse(raw) as { goals?: Goal[]; duration?: number; mode?: EquipmentMode; tired?: boolean; day?: string }) : {};
         if (v.goals?.length) setGoals(v.goals);
         if (v.duration && DURATIONS.includes(v.duration)) setDuration(v.duration);
         // Material: siempre gimnasio al abrir (usuario 2026-11-28); "Sin material" se marca el día que toca.
-        if (typeof v.tired === 'boolean') setTired(v.tired);
+        // "Cansadísimo" es de hoy: mañana no sigue puesto (R-237).
+        if (typeof v.tired === 'boolean' && v.day === todayIso) setTired(v.tired);
       } catch {
         /* datos corruptos: se ignoran */
       }
@@ -260,9 +261,11 @@ function Planner({ host }: { host?: PlannerHost }) {
       return;
     }
     if (!plan) return;
-    setRunning(
-      // R-214: el primer ejercicio con carga empieza con 2 series de calentamiento.
-      addWarmup(startSession(
+    setRunning({
+      // R-232: el peso se adapta entre series (cansado o semana ligera: nunca sube).
+      adapt: plan.tired || deloadOn ? 'noRaise' : 'full',
+      // R-214: el primer ejercicio con carga empieza con 2 series ligeras.
+      ...addWarmup(startSession(
         plan.exercises,
         (id) => {
           const e = byId.get(id);
@@ -273,7 +276,7 @@ function Planner({ host }: { host?: PlannerHost }) {
         // R-208: el tiempo elegido; si vas tarde, los descansos se acortan un poco.
         duration,
       ), (id, kg) => snapWeight(byId.get(id)?.equipment, kg, byId.get(id)?.name_en)),
-    );
+    });
     setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
   };
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -300,7 +303,7 @@ function Planner({ host }: { host?: PlannerHost }) {
       return;
     }
     setPlan((prev) => (prev && wide ? build([]) : null));
-    if (host && prefsLoaded.current) void AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ goals, duration, mode, tired }));
+    if (host && prefsLoaded.current) void AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ goals, duration, mode, tired, day: todayIso }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus, goals, tired, duration, mode, bench]);
 
@@ -316,16 +319,27 @@ function Planner({ host }: { host?: PlannerHost }) {
   const avoidIds = () => (past ? recentlyDoneIds(past, 4) : []);
   /** Un ejercicio de la base listo para la sesión, con SU peso (no el del original). */
   const altFor = (cur: WsExercise, e: ExerciseRow): WsExercise => {
-    const pend = cur.sets.find((x) => !x.done_at) ?? cur.sets[0];
-    const left = Math.max(1, cur.sets.filter((x) => !x.done_at).length);
+    // R-237: las series y reps de TRABAJO que faltan (nunca las 8 o 4 reps de una serie ligera).
+    const { set: pend, left: todo } = pendingWork(cur);
+    const left = Math.max(1, todo);
+    const goalReps = pend.plan ?? pend.reps;
     const benchmarks = benchmarksNow();
     const recent = past ? recentRows(past) : undefined;
     const intensity = level ? intensityForLevel(level) : ('moderate' as const);
     // Aguante ↔ repeticiones: no se heredan los segundos como reps (ni al revés).
-    const reps = isHold(e.id) ? (cur.hold ? pend.reps : holdSeconds(goals)) : cur.hold ? repsForGoal(goals, intensity) : pend.reps || 10;
+    const reps = isHold(e.id) ? (cur.hold ? goalReps : holdSeconds(goals)) : cur.hold ? repsForGoal(goals, intensity) : goalReps || 10;
     const w = weightForExercise(e, { benchmarks, recent, mode, intensity, reps });
+    // Cansado o semana ligera: el nuevo también va más ligero, como el que sustituye (R-237).
+    const i = plan ? plan.exercises.findIndex((x) => x.exercise_id === cur.id) : -1;
+    const n = plan ? plan.exercises.length : 0;
+    const light = running?.free
+      ? 1
+      : (tired ? (i >= 0 && n > 1 ? TIRED_FROM + ((TIRED_TO - TIRED_FROM) * i) / (n - 1) : TIRED_FROM) : 1) * (deloadOn ? 0.9 : 1);
+    const kg = w ? snapWeight(e.equipment, w.weight_kg * light, e.name_en) : 0;
+    // Y descansa lo suyo, no lo del anterior.
+    const r = e.muscle_group === 'cardio' ? null : planRest(e, { goals, reps, kg, tired: tired && !running?.free });
     return exerciseFromRow(
-      { exercise_id: e.id, sets: left, reps, rest_sec: cur.rest, recommended_weight_kg: w ? w.weight_kg : 0 },
+      { exercise_id: e.id, sets: left, reps, rest_sec: r ? r.sec : cur.rest, ...(r ? { rest_why: r.why } : {}), recommended_weight_kg: kg },
       infoOf,
       pend.min || cardioMin,
     );
@@ -334,11 +348,11 @@ function Planner({ host }: { host?: PlannerHost }) {
   const alternatives = (cur: WsExercise, taken: string[]): WsExercise[] => {
     const orig = byId.get(cur.id);
     if (!orig) return [];
-    const pend = cur.sets.find((x) => !x.done_at) ?? cur.sets[0];
+    const pend = pendingWork(cur).set;
     const benchmarks = benchmarksNow();
     const recent = past ? recentRows(past) : undefined;
     const intensity = level ? intensityForLevel(level) : ('moderate' as const);
-    return suggestAlternatives(orig, exercises.filter(allowed), { mode, benchmarks, recent, intensity, reps: pend.reps || 10, exclude: taken, avoid: avoidIds(), limit: 12 }).map((e) => altFor(cur, e));
+    return suggestAlternatives(orig, exercises.filter(allowed), { mode, benchmarks, recent, intensity, reps: (pend.plan ?? pend.reps) || 10, exclude: taken, avoid: avoidIds(), limit: 12 }).map((e) => altFor(cur, e));
   };
   // R-185: "O elígelo tú" — cualquier ejercicio, en cualquier idioma, y si sirve.
   const searchAlt = (cur: WsExercise, taken: string[], query: string): ChangeHit[] => {
@@ -400,7 +414,26 @@ function Planner({ host }: { host?: PlannerHost }) {
     const baseSets = level ? setsForLevel(scheme.sets, level) : scheme.sets;
     plan.exercises = plan.exercises.map((x) => ({ ...x, sets: baseSets }));
     // R-153: ejercicios, series y descansos caben en el tiempo elegido (máximo).
-    plan.exercises = fitToDuration(plan.exercises, duration, {
+    // R-233: ya con los descansos buenos (antes se llenaba con los viejos, más cortos,
+    // y luego había que recortarlos) y dejando sitio a las 2 series ligeras.
+    const bm = new Map((benchmarksNow() || []).map((b) => [b.exercise_id, b.estimated_1rm]));
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const withRest = <T extends (typeof plan.exercises)[number]>(x: T): T => {
+      const e = byId.get(x.exercise_id);
+      if (!e || e.muscle_group === 'cardio') return x;
+      const e1 = bm.get(x.exercise_id) ?? (host ? exerciseHistory(x.exercise_id, host.sessions, iso)[0]?.e1rm : undefined) ?? null;
+      const r = planRest(e, { goals, reps: x.reps, kg: x.recommended_weight_kg, oneRm: e1, tired });
+      return { ...x, rest_sec: r.sec, rest_why: r.why };
+    };
+    /** Minutos de las series ligeras (van con el primer ejercicio con peso que se mueve). */
+    const lightMin = (rows: { exercise_id: string; recommended_weight_kg: number }[]) => {
+      const x = rows.find((r) => { const i = infoOf(r.exercise_id); return !i.cardio && !i.bodyweight && !i.hold; });
+      const e = x && byId.get(x.exercise_id);
+      return x && e ? warmupFor(x.recommended_weight_kg, (v) => snapWeight(e.equipment, v, e.name_en)).reduce((a, w) => a + workSec(w.reps) + LIGHT_REST, 0) / 60 : 0;
+    };
+    plan.exercises = plan.exercises.map(withRest);
+    plan.exercises = fitToDuration(plan.exercises, duration - lightMin(plan.exercises), {
       isCardio,
       cardioMin,
       baseSets,
@@ -410,7 +443,8 @@ function Planner({ host }: { host?: PlannerHost }) {
         const keys = new Set(taken.map((id) => movementKey(byId.get(id)!)));
         const cands = generateWorkout(genOpts(taken)).exercises.filter((x) => !keys.has(movementKey(byId.get(x.exercise_id)!)));
         const n = (g: string) => taken.filter((id) => groupOf(id) === g).length;
-        return cands.sort((a, b) => n(groupOf(a.exercise_id)) - n(groupOf(b.exercise_id)))[0] ?? null;
+        const best = cands.sort((a, b) => n(groupOf(a.exercise_id)) - n(groupOf(b.exercise_id)))[0];
+        return best ? withRest(best) : null;
       },
     }) as typeof plan.exercises;
     plan.exercises = plan.exercises
@@ -430,8 +464,6 @@ function Planner({ host }: { host?: PlannerHost }) {
     // Cansadísimo: rampa sobre el orden final; luego, pesos que existen (R-171).
     // App (R-209): con historial manda lo que levantaste de verdad en tus últimas
     // sesiones de ese ejercicio (subir, mantener, bajar o volver tras una pausa).
-    const today = new Date();
-    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const intensity = level ? intensityForLevel(level) : ('moderate' as const);
     if (host && !tired) {
       plan.exercises = plan.exercises.map((x) => {
@@ -453,18 +485,14 @@ function Planner({ host }: { host?: PlannerHost }) {
     // Aguantes (plancha, sentadilla en pared…): segundos, no repeticiones.
     plan.exercises = plan.exercises.map((x) => (isHold(x.exercise_id) ? { ...x, reps: holdSeconds(goals) } : x));
     // R-208: el descanso de cada ejercicio según objetivo, carga, movimiento y energía;
-    // luego, que el entreno quepa en el tiempo elegido (acortando descansos, con suelo).
-    const bm = new Map((benchmarksNow() || []).map((b) => [b.exercise_id, b.estimated_1rm]));
-    plan.exercises = plan.exercises.map((x) => {
-      const e = byId.get(x.exercise_id);
-      if (!e || e.muscle_group === 'cardio') return x;
-      const e1 = bm.get(x.exercise_id) ?? (host ? exerciseHistory(x.exercise_id, host.sessions, iso)[0]?.e1rm : undefined) ?? null;
-      const r = planRest(e, { goals, reps: x.reps, kg: x.recommended_weight_kg, oneRm: e1, tired });
-      return { ...x, rest_sec: r.sec, rest_why: r.why };
-    });
-    plan.exercises = fitRests(plan.exercises, duration, (rows) => planMinutes(rows, isCardio, cardioMin));
+    // otra vez con los pesos finales. Si ya no cabe: menos series y, solo si no
+    // basta, todos los descansos un poco más cortos (R-233).
+    const minutes = (rows: typeof plan.exercises) => planMinutes(rows, isCardio, cardioMin) + lightMin(rows);
+    plan.exercises = trimSets(plan.exercises.map(withRest), duration, isCardio, minutes);
+    plan.exercises = balanceSets(plan.exercises, duration, isCardio, minutes);
+    plan.exercises = fitRests(plan.exercises, duration, minutes);
     plan.tired = tired || undefined;
-    plan.estimated_duration_min = Math.round(planMinutes(plan.exercises, isCardio, cardioMin));
+    plan.estimated_duration_min = Math.round(minutes(plan.exercises));
     return plan;
   };
   /** Grupos entrenados en los últimos 3 días (el más reciente primero): se estiran antes. */
@@ -663,10 +691,10 @@ function Planner({ host }: { host?: PlannerHost }) {
   const lastKg = (x: { exercise_id: string }) => (host ? exerciseHistory(x.exercise_id, host.sessions, new Date().toISOString().slice(0, 10))[0]?.top ?? 0 : 0);
   // Si todas las series son iguales, se dice una vez arriba.
   // El descanso ya no se lista: es automático y se explica en la pantalla de descanso.
-  const schemeOf = (x: { exercise_id: string; sets: number; reps: number }) => `${x.sets} × ${x.reps}${isHold(x.exercise_id) ? '\u00a0s' : ''}`;
+  const schemeOf = (x: { exercise_id: string; sets: number; reps: number }) => `${x.sets}\u00a0×\u00a0${x.reps}${isHold(x.exercise_id) ? '\u00a0s' : ''}`;
   const schemes = plan ? [...new Set(plan.exercises.map(schemeOf))] : [];
   const sameScheme = schemes.length === 1 ? schemes[0] : null;
-  // Índice del primer ejercicio con peso (sin cardio ni peso corporal): ahí va el calentamiento (addWarmup).
+  // Índice del primer ejercicio con peso (sin cardio ni peso corporal): ahí van las 2 series ligeras (addWarmup).
   const warmAt = plan ? plan.exercises.findIndex((x) => { const e = byId.get(x.exercise_id); return !!e && e.muscle_group !== 'cardio' && !isBodyweightExercise(e) && !isHold(e.id); }) : -1;
 
   // R-210: los estiramientos elegidos (nombre, tiempo, lados) y empezar.
@@ -724,13 +752,13 @@ function Planner({ host }: { host?: PlannerHost }) {
       : null;
     const w = hw ? { weight_kg: hw.kg } : weightForExercise(e, { benchmarks: benchmarksNow(), recent: past ? recentRows(past) : undefined, mode, intensity, reps });
     const kg = cardio ? 0 : w?.weight_kg ?? 0;
-    const r = planRest(e, { goals, reps, kg, tired });
+    const r = planRest(e, { goals, reps, kg }); // en Libre no se pregunta si estás cansado (R-237)
     const row = snapPlan([{ exercise_id: id, sets: cardio ? 1 : level ? setsForLevel(scheme.sets, level) : scheme.sets, reps, rest_sec: r.sec, rest_why: r.why, recommended_weight_kg: kg, weight_source: (hw ? 'history' : w ? 'benchmark' : 'conservative') as 'history' | 'benchmark' | 'conservative', ...(hw ? { weight_why: hw.why, weight_n: hw.sessions } : {}) }], (x) => byId.get(x))[0];
     return row;
   };
   /** R-220: "Crear entrenamiento desde 0": la sesión empieza vacía y eliges cada ejercicio sobre la marcha. */
   const startScratch = () => {
-    setRunning(startFree(Date.now(), duration));
+    setRunning({ ...startFree(Date.now(), duration), adapt: deloadOn ? 'noRaise' : 'full' });
     setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
   };
   const freeOpts = {
@@ -778,11 +806,11 @@ function Planner({ host }: { host?: PlannerHost }) {
         const kg = x.recommended_weight_kg > 0 ? (perHand(e) ? t('web_kg_hand', { kg: fmtKg(x.recommended_weight_kg, lang) }).replace(/(\d) kg/, '$1\u00a0kg') : `${fmtKg(x.recommended_weight_kg, lang)}\u00a0kg`) : null;
         // R-209: de dónde sale el peso (subir, mantener, bajar, volver tras una pausa).
         const why = kg && x.weight_why && x.weight_why !== 'same' ? t(`w_why_${x.weight_why}`, { kg: fmtKg(x.weight_why === 'up' ? lastKg(x) : x.recommended_weight_kg, lang) }) : null;
-        const line = cardio ? `${cardioMin} min` : [sameScheme ? null : schemeOf(x), kg, why].filter(Boolean).join(' · ');
-        // El calentamiento va con el primer ejercicio de fuerza (mismas series que en la sesión).
+        // Las 2 series ligeras van con el primer ejercicio de fuerza (las mismas que en la sesión) y se
+        // listan como series normales, en el mismo formato y sin nombre aparte (R-230).
         const warm = i === warmAt && kg ? warmupFor(x.recommended_weight_kg, (v) => snapWeight(e.equipment, v, e.name_en)) : [];
-        const warmKg = warm.map((w) => fmtKg(w.kg, lang)).join(' · ');
-        const warmLine = warm.length ? t('warm_plan', { kg: perHand(e) ? t('web_kg_hand', { kg: warmKg }) : `${warmKg} kg` }) : null;
+        const lightLines = warm.map((w) => `1\u00a0×\u00a0${w.reps} · ${perHand(e) ? t('web_kg_hand', { kg: fmtKg(w.kg, lang) }).replace(/(\d) kg/, '$1\u00a0kg') : `${fmtKg(w.kg, lang)}\u00a0kg`}`);
+        const line = cardio ? `${cardioMin} min` : [sameScheme && !warm.length ? null : schemeOf(x), kg, why].filter(Boolean).join(' · ');
         return (
           <Pressable
             key={x.exercise_id}
@@ -801,11 +829,13 @@ function Planner({ host }: { host?: PlannerHost }) {
               <Text style={[styles.rowName, { color: p.text }]} numberOfLines={2}>
                 {exName(e, lang)}
               </Text>
+              {lightLines.map((l) => (
+                <Text key={l} style={[styles.rowSets, { color: kg && sameScheme ? p.text : p.secondary }]}>{l}</Text>
+              ))}
               {/* Series y descanso: si son iguales en todos, ya están arriba (una vez). */}
               {line ? (
                 <Text style={[styles.rowSets, { color: kg && sameScheme ? p.text : p.secondary }]}>{line}</Text>
               ) : null}
-              {warmLine ? <Text style={[styles.rowWarm, { color: p.secondary }]}>{warmLine}</Text> : null}
             </View>
             <Chevron color={p.secondary} />
           </Pressable>
@@ -908,7 +938,7 @@ function Planner({ host }: { host?: PlannerHost }) {
               bests={pastBests}
               free={running.free ? freeOpts : undefined}
               onState={host ? (ws) => host.onActive(ws, runningKind) : undefined}
-              onFinished={host ? (ws) => host.onFinished(ws, runningKind, { goals, tired }) : undefined}
+              onFinished={host ? (ws) => host.onFinished(ws, runningKind, { goals, tired: tired && !ws.free }) : undefined}
               noExtra={runningKind === 'benchmark'}
               onSave={host?.onSaveExtras}
               byId={byId}
@@ -1045,7 +1075,6 @@ const styles = StyleSheet.create({
   doorHint: { marginTop: 14 },
   door: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   doorText: { fontSize: 15, fontWeight: '700' },
-  rowWarm: { fontSize: 14, marginTop: 2 },
   h1: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8, marginTop: 16 },
   h1Wide: { fontSize: 44, marginTop: 28 },
   tagline: { fontSize: 17, lineHeight: 24, marginTop: 8 },

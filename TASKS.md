@@ -449,6 +449,18 @@ Sin contar dibujos (R-151) ni la prueba en iPhone (decisión del usuario). Nota:
 - [x] R-226 "Sin material" como un tick (gimnasio por defecto) + 15 ejercicios sin material con vídeo comprobado (220 en total).
 - [x] R-227 Misma prioridad con o sin dibujo; sin dibujo válido = caja vacía (el vídeo sigue en "¿Cómo se hace?").
 - [x] R-228 Aguantes en segundos con cuenta atrás; en la sesión, sin dibujo = ▶ vídeo en la caja.
+- [x] R-237 Versión 1.3.0: 11 bugs y la UX del descanso (ver REQUIREMENTS); prueba en pantalla `app/qa/shots/scenario-flow.js`.
+- [x] R-237 Commit y push de la 1.3.0 a petición del usuario (2026-11-29, con el vídeo antiguo). El push a `main` publica la web en Netlify, si está conectado.
+- [ ] ⛔ R-237 Usuario: builds de iPhone y Android 1.3.0 con `eas build`.
+- [ ] R-215 Volver a poner `"expo-widgets"` en `plugins` de `app.json` cuando exista el código de la Live Activity. Fuera de la 1.3.0 (usuario, 2026-11-29): sin código, el build de iPhone añadiría una extensión (`nl.fittrack.app.ExpoWidgetsTarget`) y un App Group con su propio perfil. Los paquetes siguen instalados.
+- [ ] ⛔ R-237 Vídeo `docs/screenshots/video-iphone16.mp4` sin regenerar (es el de antes de R-230): falta ffmpeg y su descarga no está aprobada. El usuario aceptó el commit con el vídeo antiguo.
+- [ ] R-237 (Jobs) Libre: "1/1 series" y "Ejercicio 1 de 1 · Serie 1 de 1" dicen lo mismo; proponer una sola.
+- [x] R-235 El contador enseña la serie que toca (21/21 en el descanso antes de la última) · R-236 sin "Siguiente: Serie n de m" (solo el nombre si cambia el ejercicio).
+- [x] R-232 Peso que se adapta entre series, sin preguntar (`lib/autoLoad.ts`) · R-233 descansos que no se aplanan a 1:30 · R-234 próxima serie editable en el descanso.
+- [ ] ⛔ R-232…R-234 en el móvil: ver si el peso sube al ritmo adecuado en un entreno real y si el aviso bloqueado lleva el peso cambiado.
+- [x] R-231 Sin vibración tardía al abrir la app; al abrirla se borran los avisos mostrados.
+- [ ] ⛔ R-231 en el móvil (build nuevo): bloqueado → vibra al saltar el aviso; al abrir → no vibra y el aviso desaparece. En Android, ver si el aviso llega puntual (sin permiso de alarma exacta puede retrasarse).
+- [x] R-230 Las 2 series ligeras del primer ejercicio son series normales en pantalla; sin la palabra "calentamiento" (sustituye al contador sin calentamiento de R-224).
 - [x] R-229 10 rondas Jobs con tests: 5 fallos arreglados, +27 tests (323/323), capturas app y web sin errores. Jobs SÍ, 86/90.
 - [ ] ⛔ Dibujo por estiramiento y para los 15 ejercicios sin material (arte nuevo: decisión del usuario).
 - [ ] ⛔ Probar en iPhone: avisos ricos y "+15 s" desde la pantalla bloqueada, cámara al terminar, estiramientos con la pantalla apagada, acordeón (animación).

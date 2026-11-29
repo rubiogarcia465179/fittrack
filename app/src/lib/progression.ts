@@ -80,6 +80,7 @@ interface Seen {
   minReps: number;
   repsAtTop: number;
   e1rm: number;
+  sets: { kg: number; reps: number }[];
 }
 
 /** Lo hecho en cada sesión con ese ejercicio (más reciente primero). */
@@ -100,6 +101,7 @@ export function exerciseHistory(exerciseId: string, sessions: Session[], today: 
       minReps: Math.min(...atTop.map((x) => x.reps)),
       repsAtTop: Math.max(...atTop.map((x) => x.reps)),
       e1rm: Math.max(...sets.map((x) => oneRm(x.weight_kg, x.reps))),
+      sets: sets.map((x) => ({ kg: x.weight_kg, reps: x.reps })),
     });
     if (out.length >= max) break;
   }
@@ -128,6 +130,12 @@ export function historyWeight(
     const r = round(w);
     return r < last.top ? r : Math.max(0, fns.prev(last.top)) || last.top;
   };
+  // R-232: si la última vez hubo varios pesos (la sesión los adapta), hoy se
+  // empieza con el más alto en el que cumpliste; durante la sesión ya se sube.
+  if (gap <= BACK_DAYS && last.sets.some((x) => x.kg !== last.top)) {
+    const met = last.sets.filter((x) => x.reps >= plannedReps && x.reps < plannedReps + 3).map((x) => x.kg);
+    if (met.length) return { kg: round(Math.max(...met)), why: 'same', sessions: h.length, last: last.top };
+  }
   // Otras reps que la última vez: desde el 1RM estimado (reciente ×2).
   if (Math.abs(plannedReps - last.repsAtTop) >= 3) {
     const recent = h.slice(0, 3);

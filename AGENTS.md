@@ -359,6 +359,9 @@ se propone como ⛔ en TASKS. Detalle en `.claude/skills/stevejobs/SKILL.md`.
   (ver `docs/screenshots/README.md`).
 - Salud (R-196): `app/src/lib/health.ts` (web/no-op), `health.ios.ts` (HealthKit), `health.android.ts` (Health Connect). Necesita build nativo (`eas build`); en el build web de capturas la tarjeta "Salud" no aparece.
 - Pestañas (R-197): Inicio (planner) · Progreso (calendario + filas) · Perfil.
+- **Peso entre series (R-232)**: `lib/autoLoad.ts` (`adaptLoad`, solo si `WsState.adapt`; el test de marcas no lo lleva). Descansos (R-233): `trimSets` antes que `fitRests`; plan y sesión usan el mismo `workSec` / `LIGHT_REST`. Descanso editable (R-234): `setNext`.
+- **Series al cambiar u ordenar (R-237)**: usa `pendingWork` (nunca la primera serie sin hacer: puede ser ligera) y luego `rewarm`. Reparto: `setToCut` / `balanceSets` en `webFit.ts`.
+- **Prueba en pantalla (R-237)**: `shoot.js <dist> <salida> --size 320x568 --scenario app/qa/shots/scenario-flow.js` (app y web). Hace entrenos enteros y lanza un error si fallan el contador, un texto sin traducir, algo que se sale o un número sobre un botón. Si cambia la sesión, pásala a 320, 360, 375 y 393 (app) y 320, 375, 834 y 1440 (web).
 - **Fase 30 (R-208…R-223)**: `lib/rest.ts` (descanso: `GOAL_REST` con fuentes, `planRest`, `liveRest`, `fitRests`),
   `lib/progression.ts` (`historyWeight`, `exerciseHistory`), `lib/station.ts` (orden por puesto), `lib/stretch.ts` +
   `web/StretchSession.tsx` (estiramientos; vídeos con clave `stretch:<id>` en `data/exercises/videos.json`,

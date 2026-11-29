@@ -22,8 +22,11 @@
  *  - acción "+15 s" desde la pantalla bloqueada (categoría `rest`): reprograma
  *    el aviso y la app lo aplica al volver (`onRestAction`);
  *  - sonido del sistema; nada con la app abierta (ya avisa la pantalla).
+ *
+ * R-231: la vibración de fuera la pone el sistema con la notificación (nunca al
+ * volver a la app), y al abrir la app se borran los avisos ya mostrados.
  */
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 const CHANNEL = 'rest';
@@ -42,6 +45,8 @@ export interface RestAlertContent {
   thread?: string;
 }
 let scheduledId: string | null = null;
+/** Cada programar / cancelar invalida lo anterior que siga en marcha (R-234: cambios seguidos en el descanso). */
+let turn = 0;
 let ready: Promise<boolean> | null = null;
 
 Notifications.setNotificationHandler({
@@ -112,7 +117,8 @@ export async function scheduleRestAlert(at: number, content: RestAlertContent | 
   const c: RestAlertContent = typeof content === 'string' ? { title: content, body } : content;
   lastContent = c;
   if (c.thread) lastThread = c.thread;
-  await cancelRestAlert();
+  const mine = ++turn;
+  await dropScheduled();
   if (at <= Date.now() + 1000) return;
   if (!ready) ready = setup();
   if (!(await ready)) {
@@ -121,7 +127,8 @@ export async function scheduleRestAlert(at: number, content: RestAlertContent | 
   }
   try {
     await ensureCategory();
-    scheduledId = await Notifications.scheduleNotificationAsync({
+    if (mine !== turn) return;
+    const id = await Notifications.scheduleNotificationAsync({
       content: {
         title: c.title,
         subtitle: c.subtitle,
@@ -133,12 +140,19 @@ export async function scheduleRestAlert(at: number, content: RestAlertContent | 
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
     });
+    if (mine === turn) scheduledId = id;
+    else await Notifications.cancelScheduledNotificationAsync(id); // ya hay otro más nuevo (o se canceló)
   } catch {
-    scheduledId = null;
+    /* sin aviso: la pantalla y la vibración siguen */
   }
 }
 
 export async function cancelRestAlert(): Promise<void> {
+  turn++;
+  await dropScheduled();
+}
+
+async function dropScheduled(): Promise<void> {
   const id = scheduledId;
   scheduledId = null;
   if (!id) return;
@@ -147,4 +161,17 @@ export async function cancelRestAlert(): Promise<void> {
   } catch {
     /* ya salió o no existe */
   }
+}
+
+/**
+ * R-231: al abrir la app (o volver a ella) se borran del teléfono los avisos ya
+ * mostrados. Los programados que aún no han salido no se tocan.
+ */
+export function clearAlertsOnOpen(): () => void {
+  const clear = () => void Notifications.dismissAllNotificationsAsync().catch(() => undefined);
+  if (AppState.currentState === 'active') clear();
+  const sub = AppState.addEventListener('change', (st) => {
+    if (st === 'active') clear();
+  });
+  return () => sub.remove();
 }

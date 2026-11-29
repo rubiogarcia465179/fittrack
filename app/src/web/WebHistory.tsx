@@ -92,7 +92,7 @@ export function WebHistory({
               <View key={i} style={[styles.row, { borderTopColor: p.border }]}>
                 <Text style={[styles.rowDate, { color: p.text }]}>{`${e.date}${e.min ? ` · ${e.min} min` : ''}${e.extra ? ' · Extra mile' : ''}`}</Text>
                 <Text style={[styles.rowEx, { color: p.secondary }]} numberOfLines={2}>
-                  {e.ex.map((x) => { const r = byId.get(x.id); return r ? exName(r, lang) : x.id; }).join(' · ')}
+                  {[...new Set(e.ex.map((x) => x.id))].map((id) => { const r = byId.get(id); return r ? exName(r, lang) : id; }).join(' · ')}
                 </Text>
               </View>
             ))}

@@ -77,9 +77,13 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   await sleep(600);
   await tap('Saltar');
   await sleep(400);
-  // Una serie de trabajo tras el calentamiento (el resumen no cuenta las de calentamiento).
+  // Una serie de trabajo tras las 2 ligeras (el resumen las lista una a una, R-230).
   await tap('Serie hecha');
   await sleep(600);
+  await shot('10b-rest-next'); // R-232: peso adaptado; R-234: la próxima serie, editable
+  await tapLabel('Más kg');
+  await sleep(400);
+  await shot('10c-rest-edited');
   await tap('Saltar');
   await sleep(400);
   await tapLabel('¿Terminar el entreno?');

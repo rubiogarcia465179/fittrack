@@ -236,7 +236,13 @@ con barra "‹ Inicio" arriba (Inicio sigue marcado en la barra).
   60–75 s; resistencia 30 s), carga, movimiento, Cansadísimo, reps falladas y tiempo restante; motivo en una línea bajo la cuenta atrás.
 - **Pesos**: de tus últimas sesiones de ese ejercicio (subir / igual / bajar / volver tras pausa / otras reps), motivo junto al peso.
 - **Orden por puesto**: lo del mismo banco o mancuernas seguido si trabaja otro músculo; multiarticulares primero.
-- **Calentamiento**: 8 × 50 % y 4 × 75 % en el primer ejercicio con carga (no se guarda).
+- **Peso entre series (R-232)**: se adapta solo, sin preguntar, con un margen estimado de las series de hoy; siempre editable.
+- **Descansos (R-233)**: si el entreno no cabe, primero se quitan series; los descansos solo como último recurso y todos en proporción.
+- **Pantalla de descanso (R-234)**: reps y peso de la próxima serie, editables sin parar el contador.
+- **Reparto de series (R-237)**: un ejercicio grande nunca lleva menos series que uno pequeño.
+- **Cambiar / más tarde / ordenar (R-237)**: se mantienen las series y reps del plan; las ligeras van con el primer ejercicio con peso que quede.
+- **"Cansadísimo"** vale solo para hoy y no afecta a Libre (R-237).
+- **Dos series ligeras** (8 × 50 % y 4 × 75 %) al principio del primer ejercicio con carga, desde 20 kg. En pantalla son series normales ("Serie 1 de 5", cuentan en 0/16) y nunca se llaman calentamiento (R-230). No se guardan en el historial ni cuentan para récords.
 - **Estiramientos**: una opción más de "¿Qué entrenas?"; 5–20 min, sin material; sesión con cuenta atrás, cambio de lado, vídeo.
 - **Entreno libre**: "Crear entrenamiento desde 0" bajo el plan: eliges cada ejercicio sobre la marcha (Otra serie · Siguiente · Terminar).
 - **Progreso**: "Tus músculos" (fuerza vs hace 4 semanas, series de la semana frente a 10, aviso tras 10 días sin entrenar).

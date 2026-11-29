@@ -34,17 +34,20 @@ export const wsMinutes = (s: WsState, now: number) => Math.max(1, Math.round(((s
 
 /** Entreno de la web → sesión de la app (todas sus series cuentan como hechas). */
 export function sessionFromEntry(e: LogEntry, id: string): Session {
+  // Varias líneas del mismo ejercicio (una por peso, R-232) = un solo ejercicio.
+  const byId = new Map<string, SetLog[]>();
+  for (const x of e.ex) {
+    const sets: SetLog[] = x.min
+      ? [{ reps: 0, weight_kg: 0, duration_min: x.min, done: true }]
+      : Array.from({ length: Math.max(1, x.sets) }, () => ({ reps: x.reps, weight_kg: x.kg, done: true }));
+    byId.set(x.id, [...(byId.get(x.id) || []), ...sets]);
+  }
   return {
     id,
     date: e.date,
     type: 'training',
     duration_min: e.min || null,
-    exercises: e.ex.map((x) => ({
-      exercise_id: x.id,
-      sets: x.min
-        ? [{ reps: 0, weight_kg: 0, duration_min: x.min, done: true }]
-        : Array.from({ length: Math.max(1, x.sets) }, () => ({ reps: x.reps, weight_kg: x.kg, done: true })),
-    })),
+    exercises: [...byId].map(([exercise_id, sets]) => ({ exercise_id, sets })),
     ...(e.extra ? { extra_mile: true } : {}),
     created_at: `${e.date}T12:00:00.000Z`,
   };
