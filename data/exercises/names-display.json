@@ -3,6 +3,10 @@
   "Two-hand kettlebell swing",
   "Kettlebell swing met twee handen"
  ],
+ "air_squat": [
+  "Bodyweight squat",
+  "Squat zonder gewicht"
+ ],
  "arnold_shoulder_press": [
   "Arnold press",
   "Arnold press"
@@ -79,6 +83,10 @@
   "EZ-bar biceps curl",
   "Bicep curl met EZ-stang"
  ],
+ "bird_dog": [
+  "Bird dog",
+  "Bird dog"
+ ],
  "body_ups": [
   "Plank up-downs",
   "Plank up-downs"
@@ -86,6 +94,10 @@
  "braced_squat": [
   "Plate-hold squat",
   "Squat met halterschijf vooruit"
+ ],
+ "bulgarian_split_squat_bw": [
+  "Bulgarian split squat on a chair",
+  "Bulgaarse split squat op een stoel"
  ],
  "burpees": [
   "Burpee",
@@ -122,6 +134,10 @@
  "calf_raises_on_hackenschmitt_machine": [
   "Hack machine calf raise",
   "Kuitheffen in de hackmachine"
+ ],
+ "chair_dips": [
+  "Chair dips",
+  "Dips op een stoel"
  ],
  "chin_ups": [
   "Chin-up",
@@ -194,6 +210,10 @@
  "diagonal_shoulder_press": [
   "Incline machine shoulder press",
   "Schouderdrukken op de schuine machine"
+ ],
+ "diamond_push_ups": [
+  "Diamond push-ups",
+  "Diamant-push-ups"
  ],
  "dips_2": [
   "Chest dip",
@@ -331,6 +351,10 @@
   "Back extension",
   "Rugstrekken"
  ],
+ "inchworm": [
+  "Inchworm",
+  "Inchworm"
+ ],
  "incline_bench_press": [
   "Incline barbell bench press",
   "Bankdrukken op de schuine bank"
@@ -463,6 +487,10 @@
   "Barbell overhead press",
   "Overhead press met halterstang"
  ],
+ "mountain_climbers": [
+  "Mountain climbers",
+  "Mountain climbers"
+ ],
  "muscle_up": [
   "Muscle-up",
   "Muscle-up"
@@ -503,6 +531,10 @@
   "Plank",
   "Plank"
  ],
+ "plank_shoulder_taps": [
+  "Plank shoulder taps",
+  "Plank met schoudertikken"
+ ],
  "power_clean": [
   "Barbell power clean",
   "Power clean met halterstang"
@@ -514,6 +546,10 @@
  "prone_scapular_retraction_arms_at_side": [
   "Prone scapular retraction",
   "Liggend schouderbladen knijpen"
+ ],
+ "prone_ytw_raise": [
+  "Prone Y-T-W raise",
+  "Y-T-W op je buik"
  ],
  "pull_ups": [
   "Pull-up",
@@ -551,9 +587,17 @@
   "Reverse-grip bench press",
   "Bankdrukken in ondergreep"
  ],
+ "reverse_lunge": [
+  "Reverse lunge",
+  "Achterwaartse lunge"
+ ],
  "reverse_plank": [
   "Reverse plank",
   "Omgekeerde plank"
+ ],
+ "reverse_snow_angels": [
+  "Reverse snow angels",
+  "Omgekeerde sneeuwengel"
  ],
  "ring_dips": [
   "Ring dip",
@@ -639,6 +683,10 @@
   "Dumbbell side bend",
   "Zijwaarts buigen met dumbbell"
  ],
+ "side_lunge": [
+  "Side lunge",
+  "Zijwaartse lunge"
+ ],
  "side_lying_external_rotation": [
   "Side-lying external rotation",
   "Liggende externe rotatie"
@@ -655,6 +703,10 @@
   "Single-arm dumbbell preacher curl",
   "Eenarmige preacher curl met dumbbell"
  ],
+ "single_leg_glute_bridge": [
+  "Single-leg glute bridge",
+  "Bilbrug op één been"
+ ],
  "sit_ups": [
   "Sit-up",
   "Sit-up"
@@ -662,6 +714,10 @@
  "sitting_calf_raises": [
   "Seated calf raise",
   "Zittend kuitheffen"
+ ],
+ "skater_jumps": [
+  "Skater jumps",
+  "Schaatssprongen"
  ],
  "skipping_standard": [
   "Jump rope",
@@ -690,6 +746,10 @@
  "squat_thrust": [
   "Squat thrust",
   "Squat thrust"
+ ],
+ "standing_calf_raise_bw": [
+  "Bodyweight calf raise",
+  "Kuitheffen zonder gewicht"
  ],
  "standing_calf_raises": [
   "Standing calf raise",

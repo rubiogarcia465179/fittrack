@@ -8,10 +8,15 @@
  * - Máquina, polea y el resto: sin desglose (se elige en la columna).
  */
 export const BAR_KG = 20;
+/** Barra Z / de curl típica (R-219: "no sé lo que pesa la barra"): suelen pesar 7–10 kg; se cuenta 10. */
+export const EZ_BAR_KG = 10;
+/** Curl con barra Z o en banco Scott/predicador con barra (no mancuernas, poleas ni máquinas). */
+export const ezBar = (equipment: string | undefined, name_en = '') =>
+  equipment !== 'dumbbell' && !/cable|machine|smith/i.test(name_en) && (/\bsz\b|sz-bar|\bez\b|ez-bar/i.test(name_en) || /preacher|scott/i.test(name_en));
 export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25] as const;
 
 export type Load =
-  | { kind: 'barbell'; bar: number; perSide: number[]; total: number; exact: boolean }
+  | { kind: 'barbell'; bar: number; perSide: number[]; total: number; exact: boolean; ez?: boolean }
   | { kind: 'dumbbell'; perHand: number; total: number; single: boolean };
 
 /**
@@ -41,6 +46,12 @@ export function loadFor(equipment: string | undefined, kg: number, name_en = '')
   if (equipment === 'dumbbell') {
     const single = singleDumbbell(name_en);
     return { kind: 'dumbbell', perHand: kg, total: Math.round(kg * (single ? 1 : 2) * 100) / 100, single };
+  }
+  // R-219: barra Z / predicador: total y discos sobre una barra Z típica de 10 kg.
+  if (ezBar(equipment, name_en)) {
+    if (kg < EZ_BAR_KG) return null;
+    const r = platesPerSide(kg, EZ_BAR_KG);
+    return { kind: 'barbell', bar: EZ_BAR_KG, perSide: r.perSide, total: r.total, exact: r.exact, ez: true };
   }
   // Barra olímpica: press, sentadilla, peso muerto, remo… (no la barra Z ni la Smith).
   if (equipment === 'barbell' && !/sz|ez|smith/i.test(name_en)) {
@@ -75,6 +86,7 @@ type Kind = 'barbell' | 'ez' | 'dumbbell' | 'kettlebell' | 'stack' | 'free';
 function kindOf(equipment: string | undefined, name_en = ''): Kind {
   if (/kettlebell/i.test(name_en)) return 'kettlebell';
   if (equipment === 'dumbbell') return 'dumbbell';
+  if (ezBar(equipment, name_en)) return 'ez';
   if (equipment === 'barbell') return /sz|ez|smith/i.test(name_en) ? 'ez' : 'barbell';
   if (equipment === 'machine' || equipment === 'cable') return 'stack';
   return 'free';

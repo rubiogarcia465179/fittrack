@@ -1,20 +1,19 @@
 /**
  * Miniatura de un ejercicio en las listas (R-137): su dibujo real (posición
- * inicial, teñido con el color del texto) si lo tiene; si no, el icono de
- * línea de su grupo. Un solo componente para todas las listas.
+ * inicial, teñido con el color del texto) si lo tiene; si no, la caja queda
+ * vacía (sin icono genérico). Un solo componente para todas las listas.
  *
  * `animate` (R-155 / R-161): alterna dibujo 1 (inicio) y 2 (final) — 1, 2, 1,
  * 2… — para ver el movimiento. El 3.º no entra: en muchos ejercicios está mal.
  * Quieto si el sistema pide menos movimiento.
  */
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image } from 'react-native';
+import { AccessibilityInfo, Image, View } from 'react-native';
 import { photosFor } from '../exercisePhotos';
-import { GroupGlyph } from './GroupGlyph';
 
 /** Dibujos que se usan (inicio y final). */
 export const USED_FRAMES = 2;
-const FRAME_MS = 1200;
+export const FRAME_MS = 1200;
 
 export function ExerciseThumb({
   id,
@@ -60,5 +59,7 @@ export function ExerciseThumb({
       />
     );
   }
-  return <GroupGlyph group={group} size={Math.round(size * 0.55)} color={color} />;
+  // Sin dibujo válido: caja vacía (usuario 2026-11-28); el vídeo y los pasos siguen en "¿Cómo se hace?".
+  void group;
+  return <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no" />;
 }

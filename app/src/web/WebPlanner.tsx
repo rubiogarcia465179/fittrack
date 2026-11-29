@@ -17,25 +17,33 @@ import { ThemeProvider, useTheme } from '../theme-context';
 import { LANGS, setLanguage, type Lang } from '../i18n';
 import { loadFonts } from '../lib/fonts';
 import { loadExercises, type Exercise } from '../data';
-import { COMPOUND_RE, VARIANT_RE, applyTired, exerciseFit, fitsMode, generateWorkout, isBodyweightExercise, movementKey, recentlyDoneIds, recentRows, schemeFor, suggestAlternatives, weightForExercise, type EquipmentMode, type WorkoutPlan } from '../lib/workout';
+import { COMPOUND_RE, VARIANT_RE, applyTired, exerciseFit, fitsMode, generateWorkout, holdSeconds, isBodyweightExercise, isHold, plannerAllows, movementKey, recentlyDoneIds, recentRows, repsForGoal, schemeFor, suggestAlternatives, weightForExercise, weightFromOneRm, type EquipmentMode, type WorkoutPlan } from '../lib/workout';
 import { searchExercises } from '../lib/gym';
 import type { ChangeHit } from '../components/ChangeSheet';
-import { perHand, fmtKg, snapPlan, stepWeight } from '../lib/plates';
+import { perHand, fmtKg, snapPlan, snapWeight, stepWeight } from '../lib/plates';
 import { asSessions, loadLog, type LogEntry } from '../lib/webLog';
 import { WebHistory } from './WebHistory';
 import { SPLITS, splitLabel } from '../lib/nextSplit';
 import { exName } from '../lib/names';
 import type { ExerciseRow, Experience, Goal } from '../lib/types';
 import type { BenchmarkRef, Session } from '../store';
-import { progressionFor } from '../lib/progression';
+import { exerciseHistory, historyWeight } from '../lib/progression';
+import { fitRests, planRest } from '../lib/rest';
+import { STRETCH_BY_ID, STRETCH_DURATIONS, planSeconds, planStretches, stretchLog, type Lang4, type StretchPlanRow, type StretchState } from '../lib/stretch';
+import { StretchSession } from './StretchSession';
+import { GroupGlyph } from '../components/GroupGlyph';
+import { orderByStation, stationOf } from '../lib/station';
+import { applyDeload, deloadAdvice } from '../lib/deload';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { photosFor } from '../exercisePhotos';
+import { NAV_SPACE, useNavScroll, useScrollTopRef } from '../lib/navScroll';
+import { Fade } from '../components/Fade';
 import { ExerciseHowTo } from '../components/ExerciseHowTo';
+import type { WorkoutExtras } from '../components/SaveWorkout';
 import { ExerciseThumb } from '../components/ExerciseThumb';
 import { Chevron } from '../components/Chevron';
 import { WebSession } from './WebSession';
 import { fitToDuration, planMinutes } from '../lib/webFit';
-import { exerciseFromRow, startSession, type WsExercise, type WsState } from '../lib/webSession';
+import { addWarmup, exerciseFromRow, startFree, startSession, warmupFor, type WsExercise, type WsState } from '../lib/webSession';
 import { BENCH_CHOICES, benchmarksFromBench, benchmarksFromHistory, benchOneRm, intensityForLevel, levelFromBench, levelFromHistory, setsForLevel } from '../lib/benchEstimate';
 
 const BRAND_ICON = require('../../assets/logo-mark.png');
@@ -67,6 +75,12 @@ export interface PlannerHost {
   below?: React.ReactNode;
   /** Idioma (arriba a la derecha, como en la web): la app lo recuerda. */
   onPickLang?: (l: Lang) => void;
+  /** R-206: "Guardar entreno" (foto y comentario) al terminar. */
+  onSaveExtras?: (x: WorkoutExtras) => Promise<void>;
+  /** R-210: estiramientos terminados → historial. */
+  onStretched?: (s: StretchState) => Promise<void>;
+  /** La sesión de estiramientos empieza / acaba (la app oculta la barra). */
+  onStretching?: (on: boolean) => void;
 }
 const PREFS_KEY = 'fittrack.planner.v1';
 /** "Hoy toca" (grupos de nextSplit) → la opción de la web. */
@@ -86,7 +100,7 @@ const GOALS: Goal[] = ['build_muscle', 'strength', 'lose_fat', 'endurance', 'abs
 const DURATIONS = [30, 45, 60, 90, 120];
 /** "45 min", "1 h 30", "2 h". */
 const durLabel = (d: number) => (d < 90 ? `${d} min` : d % 60 ? `${Math.floor(d / 60)} h ${d % 60}` : `${d / 60} h`);
-const MODES: EquipmentMode[] = ['full_gym', 'dumbbells', 'bodyweight'];
+// Modos: gimnasio (por defecto) o "Sin material" (un tick); 'dumbbells' queda en la lógica, sin UI.
 
 /** Idioma inicial: el del navegador si es uno de los 4; si no, inglés. */
 function browserLang(): Lang {
@@ -100,11 +114,6 @@ function browserLang(): Lang {
  *  por dos aperturas. */
 const COMPOUND = COMPOUND_RE; // un solo criterio (app y web); "narrow" ya no cuenta como remo
 const TRICEPS = /tricep|dip|skull|french|kickback|pushdown|extension|close-grip|close grip/i;
-/** Sin gimnasio: nada de máquinas, poleas ni barras fijas. */
-const NEEDS_GYM = /machine|smith|cable|pulley|pulldown|pull down|leg curl|leg press|leg extension|hack|scott|butterfly|lever|hyperextension|roman chair/i;
-const NEEDS_BAR = /chin|pull-up|pull up|dip|hanging|muscle.?up|deadhang|l hold|ring|braced|weighted|plate/i;
-/** Demasiado técnico para quien no ha dicho su nivel. */
-const TOO_HARD = /handstand|pistol|muscle.?up|snatch|snach|clean|turkish/i;
 let PREFER: Record<string, number> = {};
 /** Un básico de aislamiento por grupo (+2,5): cada grupo = un multiarticular +
  *  un aislamiento, no dos variantes del mismo press. */
@@ -132,14 +141,15 @@ export function AppPlanner(host: PlannerHost) {
 function Planner({ host }: { host?: PlannerHost }) {
   const { t, i18n } = useTranslation();
   const { p } = useTheme();
+  const navScroll = useNavScroll();
   const { width } = useWindowDimensions();
   const wide = width >= 960;
   const lang = i18n.language as Lang;
   const [exercises] = useState(() => loadExercises());
   const byId = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
   if (!Object.keys(PREFER).length) {
+    // Misma prioridad con o sin dibujo (usuario 2026-11-28): solo cuentan el movimiento y los básicos.
     for (const e of exercises) {
-      if (photosFor(e.id).kind === 'drawing')
         // Las variantes de especialista (agarre invertido, declive…) no abren la web.
         PREFER[e.id] = 3 + (COMPOUND.test(e.name_en) ? 2 : 0) + (STAPLES.has(e.id) ? 1 : 0) + (ISOLATION.has(e.id) ? 2.5 : 0) - (VARIANT_RE.test(e.name_en) ? 3 : 0);
     }
@@ -184,7 +194,7 @@ function Planner({ host }: { host?: PlannerHost }) {
         const v = raw ? (JSON.parse(raw) as { goals?: Goal[]; duration?: number; mode?: EquipmentMode; tired?: boolean }) : {};
         if (v.goals?.length) setGoals(v.goals);
         if (v.duration && DURATIONS.includes(v.duration)) setDuration(v.duration);
-        if (v.mode && MODES.includes(v.mode)) setMode(v.mode);
+        // Material: siempre gimnasio al abrir (usuario 2026-11-28); "Sin material" se marca el día que toca.
         if (typeof v.tired === 'boolean') setTired(v.tired);
       } catch {
         /* datos corruptos: se ignoran */
@@ -196,6 +206,47 @@ function Planner({ host }: { host?: PlannerHost }) {
   }, []);
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
+  // R-210: estiramientos (en casa, sin material): otra opción de "¿Qué entrenas?".
+  // Tres puertas arriba (Steve Jobs, 2026-11-28): con plan · libre · estirar.
+  const [door, setDoor] = useState<'plan' | 'free' | 'stretch'>('plan');
+  const stretch = door === 'stretch';
+  const [stretchMin, setStretchMin] = useState<number>(10);
+  const [stretchPlan, setStretchPlan] = useState<StretchPlanRow[] | null>(null);
+  const [stretchRun, setStretchRun] = useState(false);
+  // R-216: semana de descarga (sugerida desde tus datos; aceptada = hasta el domingo).
+  const DELOAD_KEY = 'fittrack.deload.v1';
+  const [deload, setDeload] = useState<{ until?: string; snooze?: string }>({});
+  useEffect(() => {
+    if (!host) return;
+    void AsyncStorage.getItem(DELOAD_KEY).then((raw) => {
+      try {
+        setDeload(raw ? JSON.parse(raw) : {});
+      } catch {
+        /* datos corruptos: se ignoran */
+      }
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveDeload = (d: { until?: string; snooze?: string }) => {
+    setDeload(d);
+    void AsyncStorage.setItem(DELOAD_KEY, JSON.stringify(d));
+  };
+  const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const sundayIso = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  })();
+  // R-217: tu mejor 1RM estimado por ejercicio antes de hoy (para los récords del resumen).
+  const pastBests = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const x of past || []) {
+      for (const e of x.exercises) for (const st of e.sets) if (st.weight_kg > 0 && st.reps > 0) m.set(e.exercise_id, Math.max(m.get(e.exercise_id) || 0, st.weight_kg * (1 + st.reps / 30)));
+    }
+    return m;
+  }, [past]);
+  const deloadOn = !!deload.until && deload.until >= todayIso;
+  const deloadTip = useMemo(() => (host && !deloadOn && !(deload.snooze && deload.snooze >= todayIso) ? deloadAdvice(host.sessions, todayIso) : null), [host?.sessions, deloadOn, deload.snooze, todayIso]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => host?.onStretching?.(stretchRun), [stretchRun]); // eslint-disable-line react-hooks/exhaustive-deps
   // R-152: la sesión en marcha (solo web, en memoria: no se guarda nada).
   const [localRunning, setLocalRunning] = useState<WsState | null>(null);
   const running = host ? host.active?.ws ?? null : localRunning;
@@ -203,21 +254,30 @@ function Planner({ host }: { host?: PlannerHost }) {
   const setRunning = (ws: WsState | null) => (host ? host.onActive(ws, 'training') : setLocalRunning(ws));
   const cardioMin = Math.max(10, Math.round(duration / 3));
   const start = () => {
+    if (stretchPlan) {
+      setStretchRun(true);
+      setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
+      return;
+    }
     if (!plan) return;
     setRunning(
-      startSession(
+      // R-214: el primer ejercicio con carga empieza con 2 series de calentamiento.
+      addWarmup(startSession(
         plan.exercises,
         (id) => {
           const e = byId.get(id);
-          return { cardio: e?.muscle_group === 'cardio', bodyweight: !e || isBodyweightExercise(e) };
+          return { cardio: e?.muscle_group === 'cardio', bodyweight: !e || isBodyweightExercise(e), hold: isHold(id) };
         },
         cardioMin,
         Date.now(),
-      ),
+        // R-208: el tiempo elegido; si vas tarde, los descansos se acortan un poco.
+        duration,
+      ), (id, kg) => snapWeight(byId.get(id)?.equipment, kg, byId.get(id)?.name_en)),
     );
     setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
   };
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollTopRef(scrollRef);
 
   useEffect(() => {
     void loadFonts();
@@ -245,16 +305,10 @@ function Planner({ host }: { host?: PlannerHost }) {
   }, [focus, goals, tired, duration, mode, bench]);
 
   // Lo que la web puede proponer: nada avanzado y solo lo que permite el material.
-  const allowed = (e: Exercise) =>
-    !(
-      e.level === 'advanced' ||
-      TOO_HARD.test(e.name_en) ||
-      (mode !== 'full_gym' && (NEEDS_GYM.test(e.name_en) || e.equipment === 'machine' || e.equipment === 'cable')) ||
-      (mode === 'bodyweight' && NEEDS_BAR.test(e.name_en))
-    );
+  const allowed = (e: Exercise) => plannerAllows(e, mode);
   const infoOf = (id: string) => {
     const e = byId.get(id);
-    return { cardio: e?.muscle_group === 'cardio', bodyweight: !e || isBodyweightExercise(e) };
+    return { cardio: e?.muscle_group === 'cardio', bodyweight: !e || isBodyweightExercise(e), hold: isHold(id) };
   };
   // R-184: variedad. Cada "Crear entreno" mezcla distinto (semilla nueva);
   // cambiar una respuesta en pantalla ancha mantiene la mezcla.
@@ -267,9 +321,11 @@ function Planner({ host }: { host?: PlannerHost }) {
     const benchmarks = benchmarksNow();
     const recent = past ? recentRows(past) : undefined;
     const intensity = level ? intensityForLevel(level) : ('moderate' as const);
-    const w = weightForExercise(e, { benchmarks, recent, mode, intensity, reps: pend.reps || 10 });
+    // Aguante ↔ repeticiones: no se heredan los segundos como reps (ni al revés).
+    const reps = isHold(e.id) ? (cur.hold ? pend.reps : holdSeconds(goals)) : cur.hold ? repsForGoal(goals, intensity) : pend.reps || 10;
+    const w = weightForExercise(e, { benchmarks, recent, mode, intensity, reps });
     return exerciseFromRow(
-      { exercise_id: e.id, sets: left, reps: pend.reps || 10, rest_sec: cur.rest, recommended_weight_kg: w ? w.weight_kg : 0 },
+      { exercise_id: e.id, sets: left, reps, rest_sec: cur.rest, recommended_weight_kg: w ? w.weight_kg : 0 },
       infoOf,
       pend.min || cardioMin,
     );
@@ -365,39 +421,96 @@ function Planner({ host }: { host?: PlannerHost }) {
         a.i - b.i,
       )
       .map(({ x }) => x);
+    // R-213: lo que se hace en el mismo puesto (banco, mancuernas, rack, polea) va seguido,
+    // si trabaja otro músculo; los multiarticulares siguen primero.
+    plan.exercises = orderByStation(plan.exercises, (id) => {
+      const e = byId.get(id)!;
+      return { station: stationOf(e), group: e.muscle_group, compound: isCompound(id) };
+    });
     // Cansadísimo: rampa sobre el orden final; luego, pesos que existen (R-171).
-    // App: con historial manda lo que levantaste de verdad; si completaste
-    // todas las reps la última vez, el siguiente peso estándar (+2,5 kg…).
+    // App (R-209): con historial manda lo que levantaste de verdad en tus últimas
+    // sesiones de ese ejercicio (subir, mantener, bajar o volver tras una pausa).
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const intensity = level ? intensityForLevel(level) : ('moderate' as const);
     if (host && !tired) {
-      const today = new Date();
-      const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
       plan.exercises = plan.exercises.map((x) => {
         const e = byId.get(x.exercise_id);
         if (!e || e.muscle_group === 'cardio' || isBodyweightExercise(e)) return x;
-        const prog = progressionFor(x.exercise_id, host.sessions, x.reps, iso, (kg) => stepWeight(e.equipment, kg, 1, e.name_en));
-        return prog ? { ...x, recommended_weight_kg: prog.to } : x;
+        const hw = historyWeight(x.exercise_id, host.sessions, x.reps, iso, {
+          next: (kg) => stepWeight(e.equipment, kg, 1, e.name_en),
+          prev: (kg) => stepWeight(e.equipment, kg, -1, e.name_en),
+          snap: (kg) => snapWeight(e.equipment, kg, e.name_en),
+          fromOneRm: (e1, reps) => weightFromOneRm(e1, reps, intensity),
+        });
+        return hw ? { ...x, recommended_weight_kg: hw.kg, weight_source: 'history' as const, weight_why: hw.why, weight_n: hw.sessions } : x;
       });
     }
     if (tired) plan.exercises = applyTired(plan.exercises);
+    // R-216: semana ligera aceptada → una serie menos y −10 % de peso.
+    if (deloadOn) plan.exercises = applyDeload(plan.exercises);
     plan.exercises = snapPlan(plan.exercises, (id) => byId.get(id));
+    // Aguantes (plancha, sentadilla en pared…): segundos, no repeticiones.
+    plan.exercises = plan.exercises.map((x) => (isHold(x.exercise_id) ? { ...x, reps: holdSeconds(goals) } : x));
+    // R-208: el descanso de cada ejercicio según objetivo, carga, movimiento y energía;
+    // luego, que el entreno quepa en el tiempo elegido (acortando descansos, con suelo).
+    const bm = new Map((benchmarksNow() || []).map((b) => [b.exercise_id, b.estimated_1rm]));
+    plan.exercises = plan.exercises.map((x) => {
+      const e = byId.get(x.exercise_id);
+      if (!e || e.muscle_group === 'cardio') return x;
+      const e1 = bm.get(x.exercise_id) ?? (host ? exerciseHistory(x.exercise_id, host.sessions, iso)[0]?.e1rm : undefined) ?? null;
+      const r = planRest(e, { goals, reps: x.reps, kg: x.recommended_weight_kg, oneRm: e1, tired });
+      return { ...x, rest_sec: r.sec, rest_why: r.why };
+    });
+    plan.exercises = fitRests(plan.exercises, duration, (rows) => planMinutes(rows, isCardio, cardioMin));
     plan.tired = tired || undefined;
     plan.estimated_duration_min = Math.round(planMinutes(plan.exercises, isCardio, cardioMin));
     return plan;
   };
+  /** Grupos entrenados en los últimos 3 días (el más reciente primero): se estiran antes. */
+  const recentGroups = () => {
+    const out: string[] = [];
+    const since = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+    for (const x of past || []) {
+      if (x.date < since) continue;
+      for (const e of x.exercises) {
+        const g = byId.get(e.exercise_id)?.muscle_group;
+        if (g && g !== 'cardio' && !out.includes(g)) out.push(g);
+      }
+    }
+    return out;
+  };
   const create = (exclude: string[] = []) => {
     seedRef.current = Date.now();
+    if (door === 'free') {
+      startScratch();
+      return;
+    }
+    if (stretch) {
+      setPlan(null);
+      setStretchPlan(planStretches(stretchMin, recentGroups()));
+      if (!wide) setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 30);
+      return;
+    }
+    setStretchPlan(null);
     setPlan(build(exclude));
     // En móvil las preguntas se pliegan en un resumen: se vuelve arriba.
     if (!wide) setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 30);
   };
 
-  const stickyCreate = !wide && !plan && !running;
+  const createKey = door === 'free' ? 'web_start' : stretch ? 'str_create' : 'web_create';
+  const stickyCreate = !wide && !plan && !stretchPlan && !running && !stretchRun;
+  // App (R-200): con el entreno creado, "Empezar entreno" queda fijo encima de la
+  // barra (si no, la barra lo tapaba). Una sola acción principal, siempre visible.
+  const stickyStart = !!host && !wide && (!!plan || !!stretchPlan) && !running && !stretchRun;
   const goHome = () => {
     if (running) {
       setExitSignal((n) => n + 1);
       return;
     }
     setPlan(null);
+    setStretchPlan(null);
+    setStretchRun(false);
     setDetail(null);
     setHistoryOpen(false);
     setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 0);
@@ -411,9 +524,68 @@ function Planner({ host }: { host?: PlannerHost }) {
       <Text style={[styles.h1, { color: p.text }, wide && styles.h1Wide]} accessibilityRole="header">
         {t('qs_title')}
       </Text>
-      <Text style={[styles.tagline, { color: p.secondary }]}>{t('web_tagline')}</Text>
+      {/* Tres puertas, una decisión: planificar, ir sobre la marcha o estirar. */}
+      <View style={[styles.doors, { borderColor: p.border }]} accessibilityRole="tablist">
+        {(['plan', 'free', 'stretch'] as const).map((d) => {
+          const on = door === d;
+          return (
+            <Pressable
+              key={d}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => { setDoor(d); setPlan(null); setStretchPlan(null); }}
+              style={({ pressed }) => [styles.door, on && { backgroundColor: p.text }, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Text style={[styles.doorText, { color: on ? p.bg : p.secondary }]} numberOfLines={1}>{t(`door_${d}`)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[styles.tagline, styles.doorHint, { color: p.secondary }]}>{t(door === 'free' ? 'door_free_hint' : stretch ? 'str_hint' : 'web_tagline')}</Text>
+      {/* Un tick: gimnasio por defecto; "Sin material" = solo peso corporal, sin barra ni paralelas (en casa). */}
+      {stretch ? null : (
+        <Question label={t('web_q_equipment')}>
+          <Chip label={t('web_eq_bodyweight')} on={mode === 'bodyweight'} onPress={() => setMode((m) => (m === 'bodyweight' ? 'full_gym' : 'bodyweight'))} multi />
+        </Question>
+      )}
+      {/* R-216: una semana más ligera, solo si tus datos lo piden (se sugiere, no se impone). */}
+      {door !== 'plan' ? null : deloadTip ? (
+        <View style={[styles.deload, { borderColor: p.border, backgroundColor: p.card }]}>
+          <Text style={[styles.deloadTitle, { color: p.text }]}>{t('dl_title')}</Text>
+          <Text style={[styles.deloadText, { color: p.secondary }]}>
+            {deloadTip.why === 'drop' ? t('dl_drop', { count: deloadTip.n }) : t('dl_streak', { n: deloadTip.n })}
+          </Text>
+          <View style={styles.deloadRow}>
+            <Pressable accessibilityRole="button" onPress={() => saveDeload({ until: sundayIso })} style={({ pressed }) => [styles.change, { borderColor: p.text, opacity: pressed ? 0.6 : 1 }]}>
+              <Text style={[styles.changeText, { color: p.text }]}>{t('dl_accept')}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => saveDeload({ ...deload, snooze: sundayIso })} style={({ pressed }) => [styles.deloadLater, { opacity: pressed ? 0.6 : 1 }]}>
+              <Text style={[styles.changeText, { color: p.secondary }]}>{t('dl_later')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : deloadOn ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${t('dl_on')}. ${t('dl_undo')}`} onPress={() => saveDeload({ snooze: sundayIso })} style={({ pressed }) => [styles.deloadOn, { opacity: pressed ? 0.6 : 1 }]}>
+          <Text style={[styles.deloadText, { color: p.text }]}>{t('dl_on')} <Text style={{ textDecorationLine: 'underline', color: p.secondary }}>{t('dl_undo')}</Text></Text>
+        </Pressable>
+      ) : null}
 
       {/* App: lo que toca hoy según tu historial viene ya marcado (sin más texto: igual que la web). */}
+      {stretch ? (
+        <Question label={t('gen_duration')}>
+          {STRETCH_DURATIONS.map((d) => (
+            <Chip key={d} label={`${d} min`} on={stretchMin === d} onPress={() => setStretchMin(d)} />
+          ))}
+        </Question>
+      ) : door === 'free' ? (
+        // Libre: solo el objetivo (decide repeticiones y descanso); lo demás, sobre la marcha.
+        <Question label={t('web_q_goal')} hint={t('web_q_goal_hint')} multi>
+          {GOALS.map((g) => (
+            <Chip key={g} label={t(`goal_${g}`)} on={goals.includes(g)} onPress={() => toggleGoal(g)} multi />
+          ))}
+        </Question>
+      ) : (
+      <>
       <Question label={t('web_q_focus')}>
         {FOCI.map((f) => (
           <Chip key={f} label={focusLabel(f)} on={focus === f} onPress={() => setFocus(f)} />
@@ -427,11 +599,6 @@ function Planner({ host }: { host?: PlannerHost }) {
       <Question label={t('gen_duration')}>
         {DURATIONS.map((d) => (
           <Chip key={d} label={durLabel(d)} on={duration === d} onPress={() => setDuration(d)} />
-        ))}
-      </Question>
-      <Question label={t('web_q_equipment')}>
-        {MODES.map((m) => (
-          <Chip key={m} label={t(`web_eq_${m}`)} on={mode === m} onPress={() => setMode(m)} />
         ))}
       </Question>
       {/* Sin historial: una pregunta da el nivel y los pesos (solo si hay carga). */}
@@ -448,6 +615,8 @@ function Planner({ host }: { host?: PlannerHost }) {
       <Question label={t('web_q_today')} hint={tired ? t('web_tired_hint') : undefined} multi>
         <Chip label={t('web_today_tired')} on={tired} onPress={() => setTired((v) => !v)} multi />
       </Question>
+      </>
+      )}
 
       {/* Móvil: el botón vive fijo abajo (siempre a la vista); aquí solo en ancho. */}
       {(wide && plan) || !wide ? null : (
@@ -459,7 +628,7 @@ function Planner({ host }: { host?: PlannerHost }) {
           { backgroundColor: p.accent, opacity: pressed ? 0.85 : hovered ? 0.92 : 1 },
         ]}
       >
-        <Text style={[styles.primaryText, { color: p.onAccent }]}>{t('web_create')}</Text>
+        <Text style={[styles.primaryText, { color: p.onAccent }]}>{t(createKey)}</Text>
       </Pressable>
       )}
       {/* R-169: historial con WhatsApp (pegar la conversación). En la app, el Historial va debajo. */}
@@ -490,9 +659,89 @@ function Planner({ host }: { host?: PlannerHost }) {
     </View>
   ) : null;
 
-  // Si todas las series y descansos son iguales, se dice una vez arriba.
-  const schemes = plan ? [...new Set(plan.exercises.map((x) => `${x.sets} × ${x.reps} · ${t('web_rest', { s: x.rest_sec })}`))] : [];
+  /** El peso más alto de la última vez (para "sube desde 60 kg"). */
+  const lastKg = (x: { exercise_id: string }) => (host ? exerciseHistory(x.exercise_id, host.sessions, new Date().toISOString().slice(0, 10))[0]?.top ?? 0 : 0);
+  // Si todas las series son iguales, se dice una vez arriba.
+  // El descanso ya no se lista: es automático y se explica en la pantalla de descanso.
+  const schemeOf = (x: { exercise_id: string; sets: number; reps: number }) => `${x.sets} × ${x.reps}${isHold(x.exercise_id) ? '\u00a0s' : ''}`;
+  const schemes = plan ? [...new Set(plan.exercises.map(schemeOf))] : [];
   const sameScheme = schemes.length === 1 ? schemes[0] : null;
+  // Índice del primer ejercicio con peso (sin cardio ni peso corporal): ahí va el calentamiento (addWarmup).
+  const warmAt = plan ? plan.exercises.findIndex((x) => { const e = byId.get(x.exercise_id); return !!e && e.muscle_group !== 'cardio' && !isBodyweightExercise(e) && !isHold(e.id); }) : -1;
+
+  // R-210: los estiramientos elegidos (nombre, tiempo, lados) y empezar.
+  const stretchResult = stretchPlan ? (
+    <View style={[styles.result, wide ? { flex: 1, marginLeft: 48, marginTop: 0 } : null, { borderColor: p.border, backgroundColor: p.card }]} accessibilityLiveRegion="polite">
+      <View style={styles.resultHead}>
+        <Text style={[styles.resultTitle, { color: p.text, flex: 1 }]} accessibilityRole="header">{t('str_focus')}</Text>
+        {!wide ? (
+          <Pressable accessibilityRole="button" onPress={() => setStretchPlan(null)} style={({ pressed }) => [styles.change, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}>
+            <Text style={[styles.changeText, { color: p.text }]}>{t('home_change_split')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <Text style={[styles.resultMeta, { color: p.secondary }]}>{t('str_meta', { n: stretchPlan.length, min: Math.round(planSeconds(stretchPlan) / 60) })}</Text>
+      {stretchPlan.map((r) => {
+        const st = STRETCH_BY_ID.get(r.id);
+        if (!st) return null;
+        return (
+          <View key={r.id} style={[styles.row, { borderTopColor: p.border }]} accessible accessibilityLabel={`${st.name[lang as Lang4]}, ${r.sides === 2 ? t('str_hold_sides', { s: r.hold }) : t('str_hold', { s: r.hold })}`}>
+            <View style={[styles.glyph, { borderColor: p.border }]} accessibilityElementsHidden>
+              <GroupGlyph group={st.group} size={30} color={p.text} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowName, { color: p.text }]} numberOfLines={2}>{st.name[lang as Lang4]}</Text>
+              <Text style={[styles.rowSets, { color: p.secondary }]}>{r.sides === 2 ? t('str_hold_sides', { s: r.hold }) : t('str_hold', { s: r.hold })}</Text>
+            </View>
+          </View>
+        );
+      })}
+      <Text style={[styles.tip, { color: p.secondary, borderTopColor: p.border }]}>{t('str_safety')}</Text>
+      {stickyStart ? null : (
+        <Pressable accessibilityRole="button" onPress={start} style={({ pressed }) => [styles.primary, { marginTop: 12, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}>
+          <Text style={[styles.primaryText, { color: p.onAccent }]}>{t('str_start')}</Text>
+        </Pressable>
+      )}
+    </View>
+  ) : null;
+
+  /** R-220: un ejercicio elegido sobre la marcha → fila (peso de tu historial, descanso adaptado). */
+  const rowFor = (id: string) => {
+    const e = byId.get(id);
+    if (!e) return null;
+    const intensity = level ? intensityForLevel(level) : ('moderate' as const);
+    const cardio = e.muscle_group === 'cardio';
+    const scheme = schemeFor(goals);
+    const reps = isHold(id) ? holdSeconds(goals) : repsForGoal(goals, intensity);
+    const iso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const hw = host && !cardio && !isBodyweightExercise(e)
+      ? historyWeight(id, host.sessions, reps, iso, {
+          next: (kg) => stepWeight(e.equipment, kg, 1, e.name_en),
+          prev: (kg) => stepWeight(e.equipment, kg, -1, e.name_en),
+          snap: (kg) => snapWeight(e.equipment, kg, e.name_en),
+          fromOneRm: (e1, r) => weightFromOneRm(e1, r, intensity),
+        })
+      : null;
+    const w = hw ? { weight_kg: hw.kg } : weightForExercise(e, { benchmarks: benchmarksNow(), recent: past ? recentRows(past) : undefined, mode, intensity, reps });
+    const kg = cardio ? 0 : w?.weight_kg ?? 0;
+    const r = planRest(e, { goals, reps, kg, tired });
+    const row = snapPlan([{ exercise_id: id, sets: cardio ? 1 : level ? setsForLevel(scheme.sets, level) : scheme.sets, reps, rest_sec: r.sec, rest_why: r.why, recommended_weight_kg: kg, weight_source: (hw ? 'history' : w ? 'benchmark' : 'conservative') as 'history' | 'benchmark' | 'conservative', ...(hw ? { weight_why: hw.why, weight_n: hw.sessions } : {}) }], (x) => byId.get(x))[0];
+    return row;
+  };
+  /** R-220: "Crear entrenamiento desde 0": la sesión empieza vacía y eliges cada ejercicio sobre la marcha. */
+  const startScratch = () => {
+    setRunning(startFree(Date.now(), duration));
+    setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
+  };
+  const freeOpts = {
+    // Solo lo que permite el material (con "Sin material", nada de barras, discos ni máquinas).
+    exercises: exercises.filter((e) => allowed(e) && fitsMode(e, mode)),
+    build: (id: string) => {
+      const row = rowFor(id);
+      return row ? exerciseFromRow(row, infoOf, cardioMin) : null;
+    },
+    snap: (id: string, kg: number) => snapWeight(byId.get(id)?.equipment, kg, byId.get(id)?.name_en),
+  };
 
   const result = plan ? (
     <View
@@ -526,8 +775,14 @@ function Planner({ host }: { host?: PlannerHost }) {
         if (!e) return null;
         const cardio = e.muscle_group === 'cardio';
         // Peso recomendado (desde la banca); en mancuernas, por mano.
-        const kg = x.recommended_weight_kg > 0 ? (perHand(e) ? t('web_kg_hand', { kg: fmtKg(x.recommended_weight_kg, lang) }) : `${fmtKg(x.recommended_weight_kg, lang)}\u00a0kg`) : null;
-        const line = cardio ? `${cardioMin} min` : [sameScheme ? null : `${x.sets} × ${x.reps} · ${t('web_rest', { s: x.rest_sec })}`, kg].filter(Boolean).join(' · ');
+        const kg = x.recommended_weight_kg > 0 ? (perHand(e) ? t('web_kg_hand', { kg: fmtKg(x.recommended_weight_kg, lang) }).replace(/(\d) kg/, '$1\u00a0kg') : `${fmtKg(x.recommended_weight_kg, lang)}\u00a0kg`) : null;
+        // R-209: de dónde sale el peso (subir, mantener, bajar, volver tras una pausa).
+        const why = kg && x.weight_why && x.weight_why !== 'same' ? t(`w_why_${x.weight_why}`, { kg: fmtKg(x.weight_why === 'up' ? lastKg(x) : x.recommended_weight_kg, lang) }) : null;
+        const line = cardio ? `${cardioMin} min` : [sameScheme ? null : schemeOf(x), kg, why].filter(Boolean).join(' · ');
+        // El calentamiento va con el primer ejercicio de fuerza (mismas series que en la sesión).
+        const warm = i === warmAt && kg ? warmupFor(x.recommended_weight_kg, (v) => snapWeight(e.equipment, v, e.name_en)) : [];
+        const warmKg = warm.map((w) => fmtKg(w.kg, lang)).join(' · ');
+        const warmLine = warm.length ? t('warm_plan', { kg: perHand(e) ? t('web_kg_hand', { kg: warmKg }) : `${warmKg} kg` }) : null;
         return (
           <Pressable
             key={x.exercise_id}
@@ -550,6 +805,7 @@ function Planner({ host }: { host?: PlannerHost }) {
               {line ? (
                 <Text style={[styles.rowSets, { color: kg && sameScheme ? p.text : p.secondary }]}>{line}</Text>
               ) : null}
+              {warmLine ? <Text style={[styles.rowWarm, { color: p.secondary }]}>{warmLine}</Text> : null}
             </View>
             <Chevron color={p.secondary} />
           </Pressable>
@@ -566,27 +822,41 @@ function Planner({ host }: { host?: PlannerHost }) {
       >
         <Text style={[styles.secondaryText, { color: p.text }]}>{t('web_again')}</Text>
       </Pressable>
-      {/* Seguir la sesión de verdad: tiempo, series hechas y descansos (R-152). */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={start}
-        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-          styles.primary,
-          { marginTop: 12, backgroundColor: p.accent, opacity: pressed ? 0.85 : hovered ? 0.92 : 1 },
-        ]}
-      >
-        <Text style={[styles.primaryText, { color: p.onAccent }]}>{t('web_start')}</Text>
+      {/* R-220: sin plan: eliges cada ejercicio sobre la marcha (para quien no planea). */}
+      <Pressable accessibilityRole="button" onPress={startScratch} style={({ pressed }) => [styles.histLink, { opacity: pressed ? 0.6 : 1 }]}>
+        <Text style={[styles.histText, { color: p.secondary, textDecorationLine: 'underline' }]}>{t('free_link')}</Text>
       </Pressable>
+      {/* Seguir la sesión de verdad: tiempo, series hechas y descansos (R-152). */}
+      {stickyStart ? null : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={start}
+          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+            styles.primary,
+            { marginTop: 12, backgroundColor: p.accent, opacity: pressed ? 0.85 : hovered ? 0.92 : 1 },
+          ]}
+        >
+          <Text style={[styles.primaryText, { color: p.onAccent }]}>{t('web_start')}</Text>
+        </Pressable>
+      )}
     </View>
   ) : null;
 
   return (
     <View style={[styles.root, { backgroundColor: p.bg }]}>
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, stickyCreate && { paddingBottom: 96 }]}>
+      <ScrollView
+        ref={scrollRef}
+        onScroll={navScroll}
+        scrollEventThrottle={16}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={[styles.scroll, stickyCreate && { paddingBottom: 96 }, host && !running && { paddingBottom: NAV_SPACE + (stickyCreate || stickyStart ? 76 : 0) }]}
+      >
         <View style={[styles.page, { maxWidth: wide ? 1120 : 560 }]}>
           {/* Cabecera: marca a la izquierda, idioma a la derecha */}
           {/* En la sesión, la pantalla entera es para entrenar (R-160): sin cabecera. */}
-          {running ? null : (
+          {running || stretchRun ? null : (
           <View style={styles.header}>
             {/* Marca: el icono (círculo de "serie hecha") + el nombre, igual que en el móvil. */}
             {/* R-157: logo y nombre = volver al inicio (en la sesión, pide terminar). */}
@@ -620,15 +890,27 @@ function Planner({ host }: { host?: PlannerHost }) {
           </View>
           )}
           {/* App: el calendario arriba (tu progreso), antes de la pantalla de la web. */}
-          {running ? null : host?.top}
+          {running || stretchRun ? null : host?.top}
 
-          {running ? (
+          {stretchRun && stretchPlan ? (
+            <StretchSession
+              rows={stretchPlan}
+              onExit={() => {
+                setStretchRun(false);
+                setStretchPlan(null);
+              }}
+              onFinished={host?.onStretched ? (st: StretchState) => void host.onStretched!(st) : undefined}
+            />
+          ) : running ? (
             <WebSession
               key={running.started}
               initial={running}
+              bests={pastBests}
+              free={running.free ? freeOpts : undefined}
               onState={host ? (ws) => host.onActive(ws, runningKind) : undefined}
               onFinished={host ? (ws) => host.onFinished(ws, runningKind, { goals, tired }) : undefined}
               noExtra={runningKind === 'benchmark'}
+              onSave={host?.onSaveExtras}
               byId={byId}
               onExit={() => setRunning(null)}
               onNew={() => {
@@ -648,16 +930,16 @@ function Planner({ host }: { host?: PlannerHost }) {
                 const cand = build(taken).exercises.find((x) => !taken.includes(x.exercise_id) && !keys.has(movementKey(byId.get(x.exercise_id)!)));
                 if (!cand) return null;
                 const e = byId.get(cand.exercise_id);
-                return exerciseFromRow(cand, () => ({ cardio: e?.muscle_group === 'cardio', bodyweight: !e || isBodyweightExercise(e) }), cardioMin);
+                return exerciseFromRow(cand, () => ({ cardio: e?.muscle_group === 'cardio', bodyweight: !e || isBodyweightExercise(e), hold: !!e && isHold(e.id) }), cardioMin);
               }}
             />
           ) : (
           <View style={wide ? styles.columns : null}>
-            {!wide && plan ? null : form}
-            {result ?? empty}
+            {!wide && (plan || stretchPlan) ? null : form}
+            {stretchResult ?? result ?? empty}
           </View>
           )}
-          {running ? null : host?.below}
+          {running || stretchRun ? null : host?.below}
 
           {/* Créditos: dibujos de Everkinetic con licencia CC BY-SA 3.0, modificados
               (el enlace lleva a la lista de originales, fuentes y cambios). */}
@@ -679,15 +961,24 @@ function Planner({ host }: { host?: PlannerHost }) {
           )}
         </View>
       </ScrollView>
-      {/* Móvil: "Crear entreno" fijo abajo — la acción principal siempre visible (Fase 25). */}
-      {stickyCreate ? (
-        <View style={[styles.sticky, { backgroundColor: p.bg, borderTopColor: p.border }]}>
+      {/* Móvil: "Crear entreno" (o, en la app con el entreno listo, "Empezar entreno")
+          fijo abajo — la acción principal siempre visible (Fase 25, R-200). */}
+      {stickyCreate || stickyStart ? (
+        // App: el botón flota encima de la barra (sin franja negra), igual de visible.
+        <View style={[styles.sticky, host ? { bottom: 0, backgroundColor: 'transparent', borderTopWidth: 0, paddingTop: 28, paddingBottom: NAV_SPACE - 18 } : { backgroundColor: p.bg, borderTopColor: p.border }]}>
+          {/* App: fundido corto arriba y fondo sólido debajo (botón y barra sobre negro limpio). */}
+          {host ? (
+            <>
+              <Fade color={p.bg} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 28 }} max={1} />
+              <View style={{ position: 'absolute', left: 0, right: 0, top: 28, bottom: 0, backgroundColor: p.bg }} />
+            </>
+          ) : null}
           <Pressable
             accessibilityRole="button"
-            onPress={() => create()}
+            onPress={() => (stickyStart ? start() : create())}
             style={({ pressed }) => [styles.primary, { marginTop: 0, width: '100%', maxWidth: 520, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
           >
-            <Text style={[styles.primaryText, { color: p.onAccent }]}>{t('web_create')}</Text>
+            <Text style={[styles.primaryText, { color: p.onAccent }]}>{t(stickyStart ? (stretchPlan ? 'str_start' : 'web_start') : createKey)}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -731,6 +1022,12 @@ function Chip({ label, on, onPress, multi }: { label: string; on: boolean; onPre
 }
 
 const styles = StyleSheet.create({
+  deload: { borderWidth: 1, borderRadius: 18, padding: 16, gap: 6, marginTop: 4, marginBottom: 8 },
+  deloadTitle: { fontSize: 17, fontWeight: '800' },
+  deloadText: { fontSize: 14.5, lineHeight: 20 },
+  deloadRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
+  deloadLater: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  deloadOn: { minHeight: 44, justifyContent: 'center', marginBottom: 4 },
   root: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center' },
   page: { width: '100%', paddingHorizontal: 20, paddingBottom: 40 },
@@ -743,6 +1040,12 @@ const styles = StyleSheet.create({
   langText: { fontSize: 14, letterSpacing: 0.5 },
   columns: { flexDirection: 'row', alignItems: 'flex-start' },
   form: { width: '100%' },
+  doors: { flexDirection: 'row', borderWidth: 1, borderRadius: 26, padding: 4, marginTop: 20 },
+  // La frase cambia con la puerta, debajo: las puertas nunca se mueven.
+  doorHint: { marginTop: 14 },
+  door: { flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  doorText: { fontSize: 15, fontWeight: '700' },
+  rowWarm: { fontSize: 14, marginTop: 2 },
   h1: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8, marginTop: 16 },
   h1Wide: { fontSize: 44, marginTop: 28 },
   tagline: { fontSize: 17, lineHeight: 24, marginTop: 8 },

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { NAV_SPACE, useNavScroll, useScrollTopRef } from '../lib/navScroll';
 import {
   View,
   Text,
@@ -85,6 +86,9 @@ export default function LibraryScreen({
 }) {
   const { t, i18n } = useTranslation();
   const { p, SHADOW } = useTheme();
+  const navScroll = useNavScroll();
+  const topRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollTopRef(topRef);
   const scale = useScale();
   const wide = useWide();
   const [q, setQ] = useState('');
@@ -118,7 +122,7 @@ export default function LibraryScreen({
         />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.body, { backgroundColor: p.bg }]}>
+      <ScrollView ref={topRef} contentContainerStyle={[styles.body, { backgroundColor: p.bg, paddingBottom: NAV_SPACE }]} onScroll={navScroll} scrollEventThrottle={16}>
         <Text style={[styles.title, { fontSize: fs(scale, 32), color: p.text }]} numberOfLines={1}>
           {t('ex_title')}
         </Text>

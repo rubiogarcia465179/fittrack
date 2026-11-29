@@ -435,12 +435,36 @@ Sin contar dibujos (R-151) ni la prueba en iPhone (decisión del usuario). Nota:
 
 ## Hecho recientemente
 
+### Fase 30 — Entrenador más listo (2026-11-28, R-208…R-229; app y web) — **sin commit: el usuario lo pedirá**
+- [x] R-208/R-218 Descanso que se adapta (objetivo con fuentes, carga, multiarticular, Cansadísimo, reps falladas, tiempo) + motivo bajo la cuenta atrás (`lib/rest.ts`).
+- [x] R-209 Pesos desde el historial (subir / igual / bajar / volver tras pausa / otras reps) con motivo junto al peso (`progression.historyWeight`).
+- [x] R-210 Estiramientos en casa sin material: 16, 4 idiomas, 5–20 min, sesión con cuenta atrás y cambio de lado, al historial; 16 vídeos comprobados (`lib/stretch.ts`, `web/StretchSession.tsx`).
+- [x] R-211 "Tus músculos" en Progreso (`lib/muscles.ts`, `components/MuscleProgress.tsx`).
+- [x] R-212 Aviso del descanso rico: siguiente serie y peso, Time Sensitive, hilo por entreno, "+15 s" (`lib/restAlert.ts`, derecho en app.json). ⛔ probar en iPhone.
+- [x] R-213 Orden por puesto (mismo banco/mancuernas seguidos si cambia el músculo) (`lib/station.ts`).
+- [x] R-214 Calentamiento automático (2 series ligeras, no se guardan) · R-216 semana de descarga sugerida (`lib/deload.ts`) · R-217 récords personales en el resumen.
+- [x] R-219 Barra Z / predicador: total y discos sobre barra típica de 10 kg · R-220 entreno libre sobre la marcha (`AddExerciseSheet`) · R-221 foto: cámara o galería (+ arreglo `cameraPermission`) · R-223 Historial en acordeón.
+- [ ] ⛔ R-215 Live Activity (pantalla bloqueada / Dynamic Island): falta que el usuario instale `npx expo install expo-widgets @expo/ui`; luego código + guía `docs/LIVE-ACTIVITY.md` + build en iPhone.
+- [x] Jobs 81/90 → aplicado (R-224, usuario: "aplica los cambios"): tres puertas en Inicio (Con plan · Libre · Estirar); sin descanso en las filas del plan; contador sin calentamiento; Tus músculos solo con los entrenados; "Siguiente:" en estiramientos; motivo del peso solo si cambia algo. + Calentamiento con el primer ejercicio y visible en el plan.
+- [x] R-226 "Sin material" como un tick (gimnasio por defecto) + 15 ejercicios sin material con vídeo comprobado (220 en total).
+- [x] R-227 Misma prioridad con o sin dibujo; sin dibujo válido = caja vacía (el vídeo sigue en "¿Cómo se hace?").
+- [x] R-228 Aguantes en segundos con cuenta atrás; en la sesión, sin dibujo = ▶ vídeo en la caja.
+- [x] R-229 10 rondas Jobs con tests: 5 fallos arreglados, +27 tests (323/323), capturas app y web sin errores. Jobs SÍ, 86/90.
+- [ ] ⛔ Dibujo por estiramiento y para los 15 ejercicios sin material (arte nuevo: decisión del usuario).
+- [ ] ⛔ Probar en iPhone: avisos ricos y "+15 s" desde la pantalla bloqueada, cámara al terminar, estiramientos con la pantalla apagada, acordeón (animación).
+
 ### Fase 29 — App = web, Salud y Progreso (2026-11-26, R-195…R-199)
 - [x] Inicio exactamente la web (sin banca ni créditos); 3 pestañas Inicio · Progreso · Perfil.
 - [x] Colores de la web en toda la app (solo Noche); Perfil sin temas ni foto; tarjeta "Salud".
 - [x] Objetivos (varios) guardados en cada entreno y visibles en Historial.
 - [x] Apple Salud / Health Connect: entreno de fuerza + pulso y calorías (dependencias aprobadas). ⛔ Probar en iPhone y Android reales (usuario; necesita build nuevo con `eas build`).
-- [ ] ⛔ R-198 barra de navegación: el usuario elige entre las opciones propuestas.
+- [x] R-200 barra flotante translúcida que se encoge al bajar (opción D) con `expo-blur`, iconos SVG propios y resalte que se desliza al cambiar de pestaña (como Instagram).
+- [x] R-201 pulsómetro Bluetooth estándar (sin probar en dispositivo). ⛔ Fitbit: integración aparcada por el usuario.
+- [x] R-202 20 vueltas Jobs (ver REQUIREMENTS). Jobs: SÍ.
+- [x] R-203 Barra sin tirones (solo transformaciones nativas, histéresis) y R-204 dibujos que se alternan en "¿Cómo se hace?".
+- [x] R-205…R-207 (1.2): foto rápida, "Guardar entreno" con foto y comentario, teclado cómodo, importar en Perfil.
+- [ ] Probar en iPhone (build 1.2.0): rapidez de la foto, teclado del comentario, "Guardar entreno".
+- [ ] Commit de R-200…R-207: **no commitear** hasta que el usuario lo pida (prueba la app con `eas build`; no publicar otra versión en Netlify).
 - [ ] ⛔ R-199 Fitbit en iPhone (Web API de Fitbit): decisión del usuario.
 
 ### Fase 28 — La app copia la web (2026-11-26, R-190) ✅

@@ -1991,6 +1991,7 @@ export default function SessionScreen({
                       : { min: 10, max: 400, step: 1 }
           }
           labelCustom={t('other_value')}
+          labelWheel={t('picker_wheel')}
           onSelect={() => undefined}
           onConfirm={confirmPick}
         />

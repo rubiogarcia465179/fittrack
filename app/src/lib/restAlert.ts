@@ -11,11 +11,36 @@
  *   vibración): solo cuenta cuando no estás mirando.
  * - Cada cambio del descanso (+15 s, Saltar, fin) cancela el aviso anterior.
  * La web usa `restAlert.web.ts` (no hace nada).
+ *
+ * R-212 (usuario 2026-11-28: "notificaciones de iOS excelentes"):
+ *  - título = lo que toca ("Serie 3 de 4 · Press de banca"), subtítulo = el
+ *    peso y las reps ("62,5 kg × 8"), cuerpo = una frase corta;
+ *  - "Sensible al tiempo" (Time Sensitive): atraviesa los modos Concentración,
+ *    que es justo para lo que Apple lo creó (requiere el derecho
+ *    `com.apple.developer.usernotifications.time-sensitive`, en app.json);
+ *  - un solo hilo por entreno (se apilan, no llenan la pantalla bloqueada);
+ *  - acción "+15 s" desde la pantalla bloqueada (categoría `rest`): reprograma
+ *    el aviso y la app lo aplica al volver (`onRestAction`);
+ *  - sonido del sistema; nada con la app abierta (ya avisa la pantalla).
  */
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 const CHANNEL = 'rest';
+const CATEGORY = 'rest';
+let categoryReady = false;
+/** Textos de las acciones (los pone la app en su idioma). */
+let actionLabels = { add15: '+15 s' };
+let lastContent: RestAlertContent | null = null;
+let lastThread = 'workout';
+
+export interface RestAlertContent {
+  title: string;
+  subtitle?: string;
+  body?: string;
+  /** Un hilo por entreno (p. ej. su hora de inicio). */
+  thread?: string;
+}
 let scheduledId: string | null = null;
 let ready: Promise<boolean> | null = null;
 
@@ -50,8 +75,43 @@ async function setup(): Promise<boolean> {
   }
 }
 
+async function ensureCategory() {
+  if (categoryReady || Platform.OS === 'web') return;
+  try {
+    await Notifications.setNotificationCategoryAsync(CATEGORY, [
+      { identifier: 'add15', buttonTitle: actionLabels.add15, options: { opensAppToForeground: false } },
+    ]);
+    categoryReady = true;
+  } catch {
+    /* sin acciones: el aviso sigue funcionando */
+  }
+}
+
+/** Idioma de las acciones de la pantalla bloqueada. */
+export function setRestActionLabels(l: { add15: string }) {
+  if (l.add15 === actionLabels.add15) return;
+  actionLabels = l;
+  categoryReady = false;
+}
+
+/**
+ * "+15 s" tocado en la pantalla bloqueada: se reprograma el aviso 15 s más
+ * tarde y se avisa a la app (que alarga el descanso de la sesión).
+ */
+export function onRestAction(apply: (sec: number) => void): () => void {
+  const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+    if (r.actionIdentifier !== 'add15') return;
+    apply(15);
+    if (lastContent) void scheduleRestAlert(Date.now() + 15000, lastContent);
+  });
+  return () => sub.remove();
+}
+
 /** Programa el aviso para `at` (ms). Sustituye al anterior. */
-export async function scheduleRestAlert(at: number, title: string, body?: string): Promise<void> {
+export async function scheduleRestAlert(at: number, content: RestAlertContent | string, body?: string): Promise<void> {
+  const c: RestAlertContent = typeof content === 'string' ? { title: content, body } : content;
+  lastContent = c;
+  if (c.thread) lastThread = c.thread;
   await cancelRestAlert();
   if (at <= Date.now() + 1000) return;
   if (!ready) ready = setup();
@@ -60,8 +120,17 @@ export async function scheduleRestAlert(at: number, title: string, body?: string
     return;
   }
   try {
+    await ensureCategory();
     scheduledId = await Notifications.scheduleNotificationAsync({
-      content: { title, body, sound: 'default' },
+      content: {
+        title: c.title,
+        subtitle: c.subtitle,
+        body: c.body,
+        sound: 'default',
+        categoryIdentifier: CATEGORY,
+        threadIdentifier: c.thread || lastThread,
+        interruptionLevel: 'timeSensitive',
+      },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
     });
   } catch {

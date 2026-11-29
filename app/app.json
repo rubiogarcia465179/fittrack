@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitTrack",
     "slug": "fittrack",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -20,7 +20,8 @@
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSPhotoLibraryUsageDescription": "FitTrack uses your photos only if you choose one for your training diary or Home screen. Photos stay on your phone."
+        "NSPhotoLibraryUsageDescription": "FitTrack uses your photos only if you choose one for your training diary or Home screen. Photos stay on your phone.",
+        "NSBluetoothAlwaysUsageDescription": "FitTrack connects to a Bluetooth heart-rate monitor only while you train, to show your live heart rate. Nothing leaves your phone."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -55,6 +56,9 @@
             ]
           }
         ]
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
       }
     },
     "android": {
@@ -74,7 +78,10 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.INTERNET",
-        "android.permission.health.WRITE_EXERCISE"
+        "android.permission.health.WRITE_EXERCISE",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.CAMERA"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
@@ -92,7 +99,7 @@
         "expo-image-picker",
         {
           "photosPermission": "FitTrack uses your photos only if you choose one for your training diary or Home screen. Photos stay on your phone.",
-          "cameraPermission": false,
+          "cameraPermission": "FitTrack uses the camera only when you take a photo for your training diary. Photos stay on your phone.",
           "microphonePermission": false
         }
       ],
@@ -104,7 +111,14 @@
           "background": false
         }
       ],
-      "react-native-health-connect"
+      "react-native-health-connect",
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "neverForLocation": true
+        }
+      ]
     ],
     "description": "Your gym workout, simple. Today's plan in one tap, every set in two, real progress. No account, no cloud.",
     "extra": {

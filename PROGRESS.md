@@ -27,6 +27,44 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
 | Imágenes (Fase 13) | **205/205 ejercicios con 3 dibujos** (156 de Everkinetic + 459 generados por el agente web, R-149); 306 por rehacer (`docs/fotos/DIBUJOS-A-ARREGLAR.md`); cuenta en `docs/fotos/STATUS.md` |
 | Nube | ⏸ en espera |
 
+## Última verificación (2026-11-28, WSL, Fase 30 / R-208…R-229, **sin commit por petición del usuario**)
+**R-228 + R-229 (10 rondas Jobs a petición del usuario, con tests):** tsc 0 · tests **323/323** (+27 hoy) · capturas app 01–41 y
+web a 393/834/1440 **errors none** · vídeo regenerado. Rondas: (1) cuenta atrás del aguante centrada con "s"; (2) una sola regla
+`plannerAllows` para plan y libre + 16 tests de "Sin material"; (3) calentamiento solo desde 20 kg, frase de Libre más corta;
+(4) tests del calentamiento en el entreno libre; (5) web pública: el resumen contaba el calentamiento como series, el escritorio
+prometía "un dibujo y un vídeo para cada ejercicio"; (6) historial web guardaba el calentamiento (arreglado + test); (7) "series hechas"
+del resumen sin calentamiento, escenario con una serie de trabajo; (8) parar un aguante antes cambiaba las series siguientes (`holdHeld`)
+y `onPress={tapDone}` pasaba el evento como segundos (arreglado antes de fallar); (9) documentación; (10) capturas finales.
+**Jobs: SÍ, 86/90** (Foco 10, Simplicidad 9, Diseño 9, De punta a punta 9, Oficio 10, Técnica + humanidades 10, Gusto 10, Primera
+impresión 10, Funciona 9). Queda: dibujos de 15 ejercicios + 16 estiramientos (⛔ arte) y probar en iPhone (⛔).
+**R-227 (misma prioridad; sin dibujo = caja vacía) + `/SteveJobs analyze`:** tests 296/296 · capturas 01–39 errors none. El plan sin
+material ya trae ejercicios nuevos (búlgara con silla, zancada lateral, gusano). **Jobs: SÍ, 84/90** (Foco 10, Simplicidad 9,
+Diseño 9, De punta a punta 9, Oficio 8, Técnica + humanidades 10, Gusto 10, Primera impresión 10, Funciona 9). Pegas: los
+ejercicios isométricos (plancha, sentadilla en pared, hollow hold) salen como "3 × 10" repeticiones (ya pasaba antes; no lo vi);
+en la sesión, la caja vacía de 150 pt parece una imagen rota (en listas queda bien); falta dibujo en 31 ejercicios/estiramientos (⛔ arte).
+Propuesto al usuario: isométricos en segundos ("3 × 30 s" + cuenta atrás) y, solo en la sesión, "Ver vídeo" en lugar de la caja vacía.
+**R-226 ("Sin material" como un tick + 15 ejercicios sin material con vídeo):** tsc 0 · tests **296/296** (catálogo 220, pasos y
+espejos) · export web OK · capturas 01–39 **errors none** · vídeo regenerado. 15 vídeos comprobados con oEmbed (título y canal reales;
+uno descartado por 404). Encontrado en capturas y arreglado: con "Sin material", la lista del entreno libre ofrecía la rueda abdominal
+con barra (faltaba `fitsMode`); la lista sin buscar se cortaba en 40 y no llegaba a los nuevos (ahora 80). Nota: el plan prefiere
+ejercicios con dibujo, así que los 15 nuevos salen sobre todo en Libre y con "Otro entreno" hasta que tengan dibujo (⛔ arte).
+**R-224 (cambios Jobs aplicados + calentamiento con el primer ejercicio):** tsc 0 · tests **296/296** · export web OK · capturas
+regeneradas, **errors none** (nuevas 34 Libre, 35 primer paso libre) · vídeo 882 fotogramas. Visto en capturas y arreglado: las
+puertas bajaban al cambiar la frase (ahora la frase va debajo de las puertas); "0/0 series" al empezar un entreno libre (oculto
+hasta la primera serie). Jobs tras los cambios: **SÍ, 88/90** (Foco 10, Simplicidad 9; pendiente: dibujo por estiramiento ⛔ y
+probar en iPhone ⛔).
+tsc 0 · `node tests/run.js` **294/294** (64 nuevas: descanso, historial de pesos, puestos, estiramientos, músculos, calentamiento,
+descarga, entreno libre, barra Z) · `expo export --platform web` OK · capturas regeneradas, **errors none** (nuevas: 15b historial
+abierto, 30–33 estiramientos) · `expo config --type introspect`: NSCameraUsageDescription y derecho Time Sensitive presentes.
+- Descanso con fuentes (NSCA; Schoenfeld 2016; Grgic 2017; Singer 2024): músculo 2 min multiarticular / 1:30 aislado, fuerza hasta 4 min.
+- Encontrado y arreglado: `expo-image-picker` con `cameraPermission: false` borraba el texto de cámara de iOS (la cámara nunca abriría).
+- Encontrado en capturas: el texto de Estiramientos pisaba los chips; la barra flotante se veía durante los estiramientos; un icono de
+  "press" en un estiramiento de cuello; "aún sin datos" repetido en cada músculo → todo arreglado.
+- Prueba Jobs (imaginada, principios públicos; ambas lentes aplicadas en línea, sin subagentes): **SÍ como versión 2.0**. `/SteveJobs analyze` a petición del usuario (2026-11-28): **SÍ, 81/90** (antes 89): más superficie en Inicio (5 chips + Estiramientos como chip, 'desde 0' como enlace), filas del plan densas, contador que cuenta el calentamiento, filas vacías en Tus músculos, estiramientos sin imagen, sin probar en iPhone. Propuesto: tres puertas en Inicio (Planificar · Sobre la marcha · Estirar), números más callados, Progreso solo con lo real. Le gustaría:
+  el descanso que explica su porqué en una línea; el entreno libre con un solo botón grande ("Otra serie"); Tus músculos sin gráficos.
+  Pegas: muchas novedades a la vez (la descarga y los récords aparecen solo cuando tocan, bien); el contador "x/y series" cuenta el
+  calentamiento. ⛔ Lo que necesita el iPhone está en TASKS (Fase 30).
+
 ## Preparación App Store (2026-11-26, WSL, R-189, sin commit)
 - `ios.privacyManifests` añadido a `app/app.json`. `npx expo config` OK (9 entradas del manifiesto), `npx expo export --platform ios` OK, `npx tsc --noEmit` 0 errores, `node tests/run.js` 221/221.
 - Falta (usuario): App Store Connect, `appleId`/`ascAppId`, Netlify, build EAS y prueba en iPhone.
@@ -141,6 +179,14 @@ Estado de FitTrack y cómo se verificó. Se actualiza en cada commit
   aviso del descanso con el móvil bloqueado (necesita build de desarrollo).
 
 ## Log
+- 2026-11-27 (2) — **Versión 1.2: R-205…R-207 (sin commit).** Comentarios del usuario probando en iPhone: foto lenta → selector sin permiso, sin recorte ni base64 (URI + copia); final con solo "Nuevo entreno" → "Guardar entreno" con foto y comentario (bajo la foto) visibles sin desplazar; teclado → Intro = listo, cerrar al tocar fuera/arrastrar, campo sobre el teclado; importar → Perfil con 3 pasos. Verificado: tsc 0, tests 231/231, capturas sin errores de consola, comentario guardado aparece en Historial. Jobs: SÍ (una acción principal clara al terminar; nada que adivinar).
+- 2026-11-27 — **R-203, R-204 (sin commit).** Barra: el encogido iba a tirones (muelle con rebote extrapolando anchos negativos, layout en el hilo JS, umbral de 6 px, ancho 0 en el detalle). Ahora escala + desplazamiento nativos, 240 ms sin rebote, histéresis 28 px. Sonda Chrome 18 pruebas: ancho siempre 241,92–288, sin parpadeo ni rebote. "¿Cómo se hace?": dibujos 1, 2, 1, 2… cada 1,2 s, tocar = pausa. tsc 0, tests 231/231, 0 errores de consola. Capturas de docs sin regenerar (se hará antes del commit).
+- 2026-11-26 (8) — **R-200…R-202 (sin commit, petición del usuario).** Barra
+  flotante translúcida (expo-blur) más ancha y baja, que se encoge al bajar,
+  con resalte deslizante, muelles, punto "nuevo", tocar activa = arriba /
+  raíz, "Reducir movimiento". Pulsómetro BLE estándar. 20 vueltas Jobs
+  (detalle en REQUIREMENTS R-202). tsc 0 · tests 231/231 · capturas sin
+  errores de consola. Jobs: SÍ (ver informe al usuario).
 - 2026-11-26 (7) — **Fase 29 (R-195…R-197).** Inicio = la web (sin banca, sin
   créditos); pestaña "Progreso" con calendario y filas. Tema fijo Noche;
   Perfil sin Apariencia. `Session.goals` (de las respuestas del planner) y

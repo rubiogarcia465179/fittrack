@@ -149,7 +149,8 @@ Resumen de lo aprendido con las skills `impeccable` y `accessibility` (ver
 - **Regla de oro: nada inventado se publica como real.** Lo que viene de wger
   lleva `source:"real"` y atribución CC-BY-SA (`license`/`credit`); lo curado
   o generado localmente se documenta en `source_note` y aquí.
-- Base actual: 205 ejercicios reales de wger (226 antes de quitar duplicados) (extraídos de la wheel de PyPI
+- **Aguantes (R-228)**: `HOLD_IDS` / `isHold` / `holdSeconds` en `lib/workout.ts` (lista explícita); en la sesión `WsExercise.hold` y `reps` = segundos (`holdHeld` para parar antes). **Planificador (plan y libre)**: `plannerAllows(e, mode)` en `lib/workout.ts` (una sola regla; "Sin material" sin barra, paralelas ni anillas; fondos en silla sí). **Calentamiento**: `warmupFor` (desde `WARMUP_MIN_KG` = 20 kg) con el primer ejercicio con peso que no sea aguante.
+- Base actual: 220 = 205 ejercicios reales de wger + 15 sin material curados por FitTrack (R-226, `source: "curated"` con `source_note`, vídeo comprobado, sin dibujo; imagen PNG neutra con el nombre). Antes: 205 ejercicios reales de wger (226 antes de quitar duplicados) (extraídos de la wheel de PyPI
   `wger 2.1` con `scripts/fetch_exercises_wger_pypi.py`). `name_nl` y `level`
   son curados localmente; 16 ejercicios llevan pasos generados localmente.
 - **Pasos para principiantes por idioma**: `data/exercises/howto/<lang>.json`
@@ -358,4 +359,10 @@ se propone como ⛔ en TASKS. Detalle en `.claude/skills/stevejobs/SKILL.md`.
   (ver `docs/screenshots/README.md`).
 - Salud (R-196): `app/src/lib/health.ts` (web/no-op), `health.ios.ts` (HealthKit), `health.android.ts` (Health Connect). Necesita build nativo (`eas build`); en el build web de capturas la tarjeta "Salud" no aparece.
 - Pestañas (R-197): Inicio (planner) · Progreso (calendario + filas) · Perfil.
-
+- **Fase 30 (R-208…R-223)**: `lib/rest.ts` (descanso: `GOAL_REST` con fuentes, `planRest`, `liveRest`, `fitRests`),
+  `lib/progression.ts` (`historyWeight`, `exerciseHistory`), `lib/station.ts` (orden por puesto), `lib/stretch.ts` +
+  `web/StretchSession.tsx` (estiramientos; vídeos con clave `stretch:<id>` en `data/exercises/videos.json`,
+  `scripts/make_video_map.js` los incluye), `lib/muscles.ts` + `components/MuscleProgress.tsx`, `lib/deload.ts`,
+  `webSession.ts` (`addWarmup`, `setPos`, `startFree`/`addFree`/`addSet`), `components/AddExerciseSheet.tsx`,
+  `plates.ezBar` (barra Z 10 kg), `restAlert.ts` (aviso rico, Time Sensitive, acción "+15 s"), `pickPhoto.takePhoto`.
+  Tipo de sesión nuevo: `'stretch'` (ejercicios `stretch:<id>` en minutos; no cuenta en récords ni rachas).

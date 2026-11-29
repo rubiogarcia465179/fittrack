@@ -143,7 +143,7 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, sleep, evaluate }
   if (first) await shot(n('3-ejercicio'));
   // Otras respuestas (solo en escritorio): tirón, piernas, cuerpo completo sin material.
   if (w > 900) {
-    for (const [i, picks] of [['pull', ['Back and arms']], ['legs', ['Legs and core', 'Dumbbells']], ['full', ['Full body', 'No equipment', 'Lose fat']]]) {
+    for (const [i, picks] of [['pull', ['Back and arms']], ['legs', ['Legs and core']], ['full', ['Full body', 'No equipment', 'Lose fat']]]) {
       await load({});
       for (const p of picks) await tap(p);
       await tap('Create workout');

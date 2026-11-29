@@ -10,16 +10,17 @@ import { loadExercises, type Exercise } from './src/data';
 import { store, backupFileName, type Backup, type Session, type BenchmarkRef, type Profile } from './src/store';
 import { sortByDate, uid, todayISO, normalizeSession, latestWeight } from './src/lib/gym';
 import { ThemeProvider, useTheme } from './src/theme-context';
-import { RADII, THEME_IDS, type ThemeId } from './src/theme';
-import { COUNTRY_BY_CODE, type CountryCode } from './src/theme-flags';
+import { RADII } from './src/theme';
 import { isBodyweightExercise, recentRows, weightForExercise } from './src/lib/workout';
 import { effectiveRecords, recordsAsBenchmarks, BENCHMARK_TEST } from './src/lib/records';
 import { benchmarkEntries } from './src/lib/session-save';
 import { benchmarksFromBench, benchmarksFromHistory } from './src/lib/benchEstimate';
 import { snapPlan } from './src/lib/plates';
 import { startSession, type WsState } from './src/lib/webSession';
+import { stretchLog, type StretchState } from './src/lib/stretch';
 import { wsExercises, wsMinutes } from './src/lib/appSession';
-import TabIcon from './src/components/TabIcon';
+import { FloatingNav, type NavTab } from './src/components/FloatingNav';
+import { NavScrollProvider, NAV_SPACE, useNavScroll, useNavCollapse, useScrollTopRef } from './src/lib/navScroll';
 import { Gradient } from './src/components/Gradient';
 import { AppPlanner, focusFromGroups } from './src/web/WebPlanner';
 import { HomeBelow } from './src/components/HomeBelow';
@@ -31,10 +32,14 @@ import { loadFonts, MONT } from './src/lib/fonts';
 import { nextSplit } from './src/lib/nextSplit';
 import { BackBar } from './src/components/BackBar';
 import { saveHomePhoto } from './src/lib/homePhoto';
+import { savePhoto } from './src/lib/sessionPhotos';
+import type { WorkoutExtras } from './src/components/SaveWorkout';
 import { saveBackupFile } from './src/lib/backupFile';
 import { cancelRestAlert } from './src/lib/restAlert';
 import { currentExerciseId } from './src/lib/merged-ids';
 import { connectHealth, healthProvider, readWorkoutStats, saveStrengthWorkout } from './src/lib/health';
+import { startHr, stopHr, resetHrSamples, collectHr } from './src/lib/hrStore';
+import { hrAvailable, hasSavedHeartRate } from './src/lib/heartRate';
 import type { Goal } from './src/lib/types';
 
 // R-190: 2 pestañas (Inicio · Perfil). Inicio = la pantalla de la web +
@@ -54,9 +59,6 @@ export interface AppActive {
   kind: 'training' | 'benchmark';
   id: string;
 }
-const THEME_KEY = 'fittrack.theme.v1';
-const NAT_KEY = 'fittrack.nationality.v1';
-const FLAG_KEY = 'fittrack.themeflag.v1';
 
 export default function App() {
   // La sesión activa ES la fuente del tema: debe vivir por encima del
@@ -72,55 +74,13 @@ export default function App() {
     }
   };
   const [tab, setTab] = useState<Tab>('dashboard');
-  // UN solo lenguaje de diseño en toda la app; el usuario elige el tema en
-  // Perfil (Noche por defecto). Se recuerda en AsyncStorage.
-  const [themeId, setThemeId] = useState<ThemeId>('night');
-  useEffect(() => {
-    void AsyncStorage.getItem(THEME_KEY).then((v) => {
-      if (v && (THEME_IDS as string[]).includes(v)) setThemeId(v as ThemeId);
-    });
-  }, []);
-  const pickTheme = (id: ThemeId) => {
-    setThemeId(id);
-    void AsyncStorage.setItem(THEME_KEY, id);
-  };
-  // Nacionalidad (opcional) y, aparte, si se usa su bandera como tema.
-  const [nationality, setNationality] = useState<CountryCode | null>(null);
-  const [useFlag, setUseFlag] = useState(false);
-  useEffect(() => {
-    void AsyncStorage.multiGet([NAT_KEY, FLAG_KEY]).then((kv) => {
-      const nat = kv[0][1];
-      if (nat && COUNTRY_BY_CODE.has(nat as CountryCode)) setNationality(nat as CountryCode);
-      setUseFlag(kv[1][1] === '1');
-    });
-  }, []);
-  const pickNationality = (c: CountryCode) => {
-    setNationality(c);
-    void AsyncStorage.setItem(NAT_KEY, c);
-  };
-  const toggleFlag = (on: boolean) => {
-    setUseFlag(on);
-    void AsyncStorage.setItem(FLAG_KEY, on ? '1' : '0');
-  };
-  // R-196: la app con los colores de la web: siempre el tema Noche.
-  void useFlag;
-  void nationality;
-  const effectiveTheme = 'night';
+  // R-196: un solo lenguaje de diseño, los colores de la web (tema Noche).
   return (
     <SafeAreaProvider>
-    <ThemeProvider themeId={effectiveTheme}>
-      <Root
-        active={active}
-        persistActive={persistActive}
-        tab={tab}
-        setTab={setTab}
-        themeId={themeId}
-        onPickTheme={pickTheme}
-        nationality={nationality}
-        onPickNationality={pickNationality}
-        useFlag={useFlag}
-        onToggleFlag={toggleFlag}
-      />
+    <ThemeProvider themeId="night">
+      <NavScrollProvider>
+      <Root active={active} persistActive={persistActive} tab={tab} setTab={setTab} />
+      </NavScrollProvider>
     </ThemeProvider>
     </SafeAreaProvider>
   );
@@ -131,22 +91,18 @@ function Root({
   persistActive,
   tab,
   setTab,
-  themeId,
-  onPickTheme,
 }: {
   active: AppActive | null;
   persistActive: (a: AppActive | null) => void;
   tab: Tab;
   setTab: (t: Tab) => void;
-  themeId: ThemeId;
-  onPickTheme: (id: ThemeId) => void;
-  nationality: CountryCode | null;
-  onPickNationality: (c: CountryCode) => void;
-  useFlag: boolean;
-  onToggleFlag: (on: boolean) => void;
 }) {
   const { t } = useTranslation();
   const { p, GRADIENT } = useTheme();
+  const navScroll = useNavScroll();
+  const nav = useNavCollapse();
+  const progressRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollTopRef(progressRef);
 
   // R-19: Montserrat se carga al montar; cuando está lista, la raíz aplica la
   // familia (se hereda a todo el texto en web).
@@ -272,6 +228,41 @@ function Root({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [healthOn, sessions.length]);
 
+  /** R-206: id del último entreno guardado (para la foto y el comentario de "Guardar entreno"). */
+  const lastSaved = useRef<string | null>(null);
+  const saveExtras = async ({ photo, comment }: WorkoutExtras) => {
+    const id = lastSaved.current;
+    if (id && (photo || comment)) {
+      const cur = (await store.sessions()).find((x) => x.id === id);
+      const patch: Partial<Pick<Session, 'photos' | 'comments'>> = {};
+      if (photo) {
+        const pid = await savePhoto(photo);
+        if (pid) patch.photos = [...(cur?.photos || []), pid];
+      }
+      if (comment) patch.comments = [...(cur?.comments || []), { id: Date.now().toString(36), text: comment, at: new Date().toISOString() }];
+      const ns = Object.keys(patch).length ? await store.updateSession(id, patch) : null;
+      if (ns) setSessions((list) => list.map((x) => (x.id === id ? ns : x)));
+    }
+    flash(t('ws_saved_app'));
+  };
+
+  /** R-210: estiramientos terminados → historial (un "ejercicio" por estiramiento, en minutos). */
+  const onStretched = async (st: StretchState) => {
+    const exs = stretchLog(st);
+    if (!exs.length) return;
+    const s = normalizeSession({
+      id: uid(),
+      date: todayISO(),
+      type: 'stretch',
+      exercises: exs,
+      duration_min: Math.max(1, Math.round((Date.now() - st.started) / 60000)),
+      created_at: new Date().toISOString(),
+    }) as Session;
+    await store.putSession(s);
+    setSessions((list) => sortByDate([s, ...list]));
+    nav?.setBadge(true);
+  };
+
   /** Sesión terminada → historial (la "Extra mile" la vuelve a guardar con el mismo id). */
   const onFinished = async (ws: WsState, kind: 'training' | 'benchmark', meta?: { goals: Goal[]; tired: boolean }): Promise<number> => {
     const exs = wsExercises(ws);
@@ -281,6 +272,7 @@ function Root({
       const lastW = (prof.weight_entries || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0]?.value ?? 0;
       const bodyWeight = latestWeight(sessions) || lastW;
       const id = active?.id || uid();
+      lastSaved.current = id;
       const prev = sessions.find((x) => x.id === id);
       const s = normalizeSession({
         id,
@@ -298,9 +290,14 @@ function Root({
       const startD = new Date(ws.started);
       const endD = new Date(ws.finished ?? Date.now());
       s.health = { ...(prev?.health || {}), start: startD.toISOString(), end: endD.toISOString() };
+      // R-201: pulso del pulsómetro Bluetooth (media y máximo del entreno).
+      const hr = collectHr();
+      if (hr) s.health = { ...s.health, ...hr };
       await store.putSession(s);
       list = sortByDate([s, ...sessions.filter((x) => x.id !== id)]);
       setSessions(list);
+      // Punto en Progreso: tu entreno ya está en el historial (como X / Instagram).
+      nav?.setBadge(true);
       // R-196: a Salud en segundo plano (entreno de fuerza + pulso y calorías del reloj).
       if (healthOn) void syncHealth(s, !prev?.health?.saved);
       if (kind === 'benchmark') {
@@ -311,7 +308,8 @@ function Root({
     }
     // Racha "Extra mile": sesiones seguidas (desde la última) con la milla extra.
     let n = 0;
-    for (const x of list.filter((y) => y.type !== 'benchmark')) {
+    // Solo entrenos (ni el test de marcas ni los estiramientos cortan la racha).
+    for (const x of list.filter((y) => y.type !== 'benchmark' && y.type !== 'stretch')) {
       if (!x.extra_mile) break;
       n++;
     }
@@ -388,6 +386,10 @@ function Root({
     });
   };
 
+  useEffect(() => {
+    if (tab === 'progress' || tab === 'history') nav?.setBadge(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   const homeProps = {
     exercises,
     sessions,
@@ -399,11 +401,29 @@ function Root({
     onOpenLibrary: () => setTab('library'),
     onStartBenchmark: startBenchmark,
   };
+  // R-201: con la sesión en curso, el pulsómetro se conecta solo (si se usó antes).
+  useEffect(() => {
+    if (!hrAvailable) return;
+    if (active && active.kind === 'training') {
+      void hasSavedHeartRate().then((has) => {
+        if (has) {
+          resetHrSamples();
+          void startHr();
+        }
+      });
+    } else {
+      void stopHr();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.id]);
+
   const openExercise = (id: string) => setDetailId(id);
   const detail = detailId ? exercises.find((e) => e.id === detailId) || exercises[0] : null;
   const bgColors = GRADIENT.bg;
   // Con una sesión en curso, la pantalla entera es para entrenar (como en la web).
-  const showTabs = !active;
+  // R-210: la sesión de estiramientos también es a pantalla completa (sin barra).
+  const [stretching, setStretching] = useState(false);
+  const showTabs = !active && !stretching;
   const screen: Tab = active ? 'dashboard' : tab;
 
   return (
@@ -435,10 +455,13 @@ function Root({
                 active={active ? { ws: active.ws, kind: active.kind } : null}
                 onActive={onActive}
                 onFinished={onFinished}
+                onSaveExtras={saveExtras}
+                onStretched={onStretched}
+                onStretching={setStretching}
                 onPickLang={pickLang}
               />
             ) : screen === 'progress' ? (
-              <ScrollView contentContainerStyle={styles.progress}>
+              <ScrollView ref={progressRef} contentContainerStyle={[styles.progress, { paddingBottom: NAV_SPACE }]} onScroll={navScroll} scrollEventThrottle={16}>
                 <Text style={[styles.progressTitle, { color: p.text }]} accessibilityRole="header">{t('nav_progress')}</Text>
                 <HomeBelow {...homeProps} />
               </ScrollView>
@@ -457,10 +480,6 @@ function Root({
                   onUpdated={(ns) => setSessions((list) => list.map((x) => (x.id === ns.id ? ns : x)))}
                   onOpenExercise={openExercise}
                   onStartSession={() => setTab('dashboard')}
-                  onImported={(added) => {
-                    handleImported(added);
-                    if (added.length) flash(t('wa_imported', { count: added.length }));
-                  }}
                   focusDate={histDate}
                   onClearFocus={() => setHistDate(null)}
                 />
@@ -476,43 +495,35 @@ function Root({
                 onClearAll={handleClearAll}
                 onDataChanged={handleDataChanged}
                 onProfileChanged={setProfile}
-                themeId={themeId}
-                onPickTheme={onPickTheme}
                 health={healthProvider ? { provider: healthProvider, on: healthOn, onToggle: toggleHealth } : undefined}
+                onImported={(added) => {
+                  handleImported(added);
+                  if (added.length) flash(t('wa_imported', { count: added.length }));
+                }}
               />
             )}
           </View>
         </View>
       </View>
 
-      {/* Barra inferior estilo X: solo iconos (el nombre va en accessibilityLabel). */}
+      {/* R-200: barra flotante translúcida (se encoge al bajar, crece al subir). */}
       {showTabs ? (
-      <View
-        accessibilityRole="tablist"
-        style={[styles.tabbar, { backgroundColor: p.tabBarBg, borderTopColor: p.border }]}
-      >
-        {TABS.map((tb) => {
-          const isActive = !detail && (tab === tb || (tb === 'progress' && (tab === 'history' || tab === 'library')));
-          const label = t(`nav_${tb}`);
-          return (
-            <Pressable
-              key={tb}
-              style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.6 : 1 }]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              accessibilityLabel={label}
-              onPress={() => {
-                setDetailId(null);
-                setTab(tb);
-              }}
-            >
-              <View style={styles.tabIconWrap} accessibilityElementsHidden>
-                <TabIcon name={tb} color={p.text} bg={p.tabBarBg} active={isActive} />
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+        <FloatingNav
+          tabs={TABS as NavTab[]}
+          active={detail ? null : tab === 'history' || tab === 'library' ? 'progress' : (tab as NavTab)}
+          labels={{ dashboard: t('nav_dashboard'), progress: t('nav_progress'), profile: t('nav_profile'), newDot: t('nav_new') }}
+          onPick={(tb) => {
+            setDetailId(null);
+            setTab(tb);
+          }}
+          onReselect={(tb) => {
+            if (tb === 'progress' && (tab === 'history' || tab === 'library')) {
+              setTab('progress');
+              return true;
+            }
+            return false;
+          }}
+        />
       ) : null}
       {detail ? <ExerciseHowTo exercise={detail} onClose={() => setDetailId(null)} /> : null}
     </SafeAreaView>

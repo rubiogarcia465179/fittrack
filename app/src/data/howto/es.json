@@ -1023,5 +1023,80 @@
   "Manos en el suelo delante de una pared.",
   "Impúlsate hasta apoyar los talones en la pared.",
   "Aguanta con los brazos estirados. Practica con cuidado."
+ ],
+ "air_squat": [
+  "De pie, con los pies a la anchura de los hombros y las puntas un poco hacia fuera.",
+  "Lleva la cadera atrás y abajo como si te sentaras en una silla, pecho arriba y rodillas en línea con los pies.",
+  "Baja hasta donde puedas con la espalda recta y sube empujando con todo el pie."
+ ],
+ "reverse_lunge": [
+  "De pie, recto, con los pies a la anchura de la cadera.",
+  "Da un paso atrás y baja hasta que las dos rodillas formen unos 90°, la de atrás casi tocando el suelo.",
+  "Empuja con el talón de delante para volver; alterna las piernas."
+ ],
+ "side_lunge": [
+  "De pie, con los pies juntos y el pecho arriba.",
+  "Da un paso amplio hacia un lado y lleva la cadera atrás sobre esa pierna; la otra queda estirada.",
+  "Empuja con la pierna doblada para volver; alterna los lados."
+ ],
+ "bulgarian_split_squat_bw": [
+  "Ponte a un paso largo delante de una silla firme o el sofá y apoya el empeine del pie de atrás.",
+  "Baja en vertical hasta que el muslo de delante quede casi paralelo al suelo, con el pecho arriba.",
+  "Sube empujando con el talón de delante; haz todas las repeticiones y cambia de pierna."
+ ],
+ "single_leg_glute_bridge": [
+  "Boca arriba, rodillas dobladas y pies en el suelo; estira una pierna hacia arriba.",
+  "Empuja con el talón apoyado y sube la cadera hasta que el cuerpo quede en línea recta.",
+  "Aprieta el glúteo arriba y baja despacio; haz todas las repeticiones y cambia de pierna."
+ ],
+ "standing_calf_raise_bw": [
+  "De pie, con los pies a la anchura de la cadera; apóyate en la pared (en un escalón si tienes).",
+  "Sube de puntillas todo lo que puedas y aguanta un instante.",
+  "Baja los talones despacio hasta abajo del todo."
+ ],
+ "bird_dog": [
+  "A cuatro patas: manos bajo los hombros, rodillas bajo la cadera y espalda plana.",
+  "Estira un brazo hacia delante y la pierna contraria hacia atrás hasta la altura del cuerpo.",
+  "Aguanta una respiración sin girar la cadera, vuelve y cambia de lado."
+ ],
+ "reverse_snow_angels": [
+  "Boca abajo, brazos a los lados y palmas hacia el suelo; levanta un poco el pecho y los brazos.",
+  "Lleva los brazos en un arco amplio hasta encima de la cabeza, sin tocar el suelo.",
+  "Vuelve despacio hasta la cadera; cuello largo y mirada al suelo."
+ ],
+ "prone_ytw_raise": [
+  "Boca abajo, la frente sobre una toalla y los pulgares hacia arriba.",
+  "Sube los brazos formando una Y, luego una T y luego una W, juntando los omóplatos cada vez.",
+  "Aguanta un segundo cada forma y baja despacio; el cuello, relajado."
+ ],
+ "plank_shoulder_taps": [
+  "En plancha alta: manos bajo los hombros, cuerpo recto y pies algo más abiertos que la cadera.",
+  "Levanta una mano y toca el hombro contrario sin que la cadera se balancee.",
+  "Apóyala y cambia de mano; despacio y con control."
+ ],
+ "inchworm": [
+  "De pie, inclínate y apoya las manos en el suelo (dobla las rodillas si hace falta).",
+  "Camina con las manos hacia delante hasta quedar en plancha alta.",
+  "Vuelve caminando con las manos hasta los pies y ponte de pie."
+ ],
+ "diamond_push_ups": [
+  "Manos bajo el pecho tocándose pulgares e índices (un diamante); cuerpo recto.",
+  "Baja el pecho hacia las manos con los codos pegados al cuerpo.",
+  "Empuja hacia arriba; apoya las rodillas si cuesta demasiado."
+ ],
+ "chair_dips": [
+  "Siéntate al borde de una silla firme contra la pared, manos junto a la cadera; saca la cadera del asiento.",
+  "Dobla los codos hacia atrás y baja hasta unos 90°, con los hombros bajos.",
+  "Empuja con las manos hasta estirar los brazos; dobla las rodillas para que sea más fácil."
+ ],
+ "mountain_climbers": [
+  "En plancha alta, manos bajo los hombros y espalda plana.",
+  "Lleva una rodilla hacia el pecho y cambia de pierna con ritmo de carrera.",
+  "Cadera baja y abdomen firme; empieza despacio y luego acelera."
+ ],
+ "skater_jumps": [
+  "De pie sobre una pierna, rodilla un poco doblada y pecho arriba.",
+  "Salta de lado hacia el otro pie y cruza la pierna de atrás por detrás, balanceando los brazos.",
+  "Aterriza suave y salta de vuelta; apoya el pie de atrás para que sea más fácil."
  ]
 }

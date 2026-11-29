@@ -34,6 +34,8 @@ export interface PickerSheetProps {
   /** Rueda con valores concretos aunque haya `custom` (p. ej. mancuernas estándar, R-171). */
   ladder?: number[];
   labelCustom?: string; // 'Escribir'
+  /** Volver de escribir a la rueda (texto, no un glifo). */
+  labelWheel?: string;
   labelUse?: string; // (sin uso: ya no hay botón "Usar")
   /** Unidad alternativa solo para mostrar (p. ej. altura en m: factor 0,01). */
   altUnit?: { unit: string; factor: number; decimals: number };
@@ -81,6 +83,7 @@ export function PickerSheet({
   onConfirm,
   custom,
   labelCustom = 'Escribir',
+  labelWheel = 'Rueda',
   altUnit,
   ladder,
 }: PickerSheetProps) {
@@ -274,7 +277,7 @@ export function PickerSheet({
               hitSlop={8}
               style={({ pressed }) => [styles.typeToggle, { opacity: pressed ? 0.6 : 1 }]}
             >
-              <Text style={[styles.typeToggleText, { color: p.secondary }]}>{typing ? '↺' : labelCustom}</Text>
+              <Text style={[styles.typeToggleText, { color: p.secondary }]}>{typing ? labelWheel : labelCustom}</Text>
             </Pressable>
           ) : null}
 

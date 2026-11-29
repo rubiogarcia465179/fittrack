@@ -59,7 +59,8 @@ export interface ExerciseLog {
   sets: SetLog[];
 }
 
-export type SessionType = 'training' | 'benchmark';
+/** R-210: 'stretch' = sesión de estiramientos (ejercicios "stretch:<id>" en minutos). */
+export type SessionType = 'training' | 'benchmark' | 'stretch';
 
 export interface Session {
   id: string;

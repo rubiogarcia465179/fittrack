@@ -16,7 +16,7 @@ import { photosFor } from '../exercisePhotos';
 import { howtoFor } from '../howto';
 import { videoFor } from '../videos';
 import { VideoPlayer } from './VideoPlayer';
-import { USED_FRAMES } from './ExerciseThumb';
+import { FRAME_MS, USED_FRAMES } from './ExerciseThumb';
 import type { ExerciseRow } from '../lib/gym';
 
 export function ExerciseHowTo({
@@ -56,6 +56,20 @@ export function ExerciseHowTo({
   const wideSheet = winW > 700;
   const width = Math.min(winW, 640) - 40;
   const [page, setPage] = useState(0);
+  // Como en la web: los dibujos se alternan solos (1, 2, 1, 2…) para ver el
+  // movimiento. Tocar la imagen lo pausa o lo reanuda (WCAG 2.2.2).
+  const loop = kind === 'drawing' && images.length >= 2;
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    setPage(0);
+    setPaused(false);
+  }, [exercise.id]);
+  useEffect(() => {
+    if (!loop || paused) return;
+    const id = setInterval(() => setPage((f) => (f + 1) % images.length), FRAME_MS);
+    return () => clearInterval(id);
+  }, [loop, paused, images.length, exercise.id]);
+  const posText = paused ? `${t(posKey(page))} · ${t('howto_paused')}` : t(posKey(page));
   const secondary = exercise.secondary_muscles || [];
 
   return (
@@ -79,6 +93,28 @@ export function ExerciseHowTo({
               hay imagen: ni la de ejemplo; la hoja va directa a "Qué entrena". */}
           {kind !== 'sample' ? (
           <View>
+          {loop ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${exName(exercise, lang)}: ${t(posKey(page))}`}
+              accessibilityHint={t(paused ? 'howto_play_hint' : 'howto_pause_hint')}
+              onPress={() => setPaused((v) => !v)}
+              style={[styles.photo, styles.photos, { width, borderColor: p.border, backgroundColor: p.card }]}
+            >
+              {/* Los dos dibujos ya cargados, uno encima del otro: cambiar es
+                  instantáneo, sin parpadeo mientras se decodifica la imagen. */}
+              {images.map((src, i) => (
+                <View key={i} style={[StyleSheet.absoluteFill, styles.center, { opacity: i === page ? 1 : 0 }]}>
+                  <Image source={src} style={{ width: width - 24, height: '92%', tintColor: p.text }} resizeMode="contain" />
+                </View>
+              ))}
+              {placeholder ? (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{t('howto_sample_photo')}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : (
           <ScrollView
             horizontal
             pagingEnabled
@@ -112,13 +148,14 @@ export function ExerciseHowTo({
               </View>
             ))}
           </ScrollView>
+          )}
           <View style={styles.dots} accessibilityElementsHidden>
             {images.map((_, i) => (
               <View key={i} style={[styles.dot, { backgroundColor: i === page ? p.text : p.border }]} />
             ))}
           </View>
           {kind === 'drawing' && hideCredit ? (
-            <Text style={[styles.credit, { color: p.dim }]}>{t(posKey(page))}</Text>
+            <Text style={[styles.credit, { color: p.dim }]}>{posText}</Text>
           ) : kind === 'drawing' ? (
             // Atribución CC BY-SA 3.0 junto a la obra: autor, licencia y que
             // está modificada; al tocarla abre el original (fuente + licencia).
@@ -130,12 +167,12 @@ export function ExerciseHowTo({
                 style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 }]}
               >
                 <Text style={[styles.credit, { color: p.dim, marginTop: 0, textDecorationLine: 'underline' }]}>
-                  {`${t(posKey(page))} · ${t('howto_drawing_credit')}`}
+                  {`${posText} · ${t('howto_drawing_credit')}`}
                 </Text>
               </Pressable>
             ) : (
               <Text style={[styles.credit, { color: p.dim }]}>
-                {`${t(posKey(page))} · ${t(credits[page] === 'ai' ? 'howto_drawing_ai' : 'howto_drawing_credit')}`}
+                {`${posText} · ${t(credits[page] === 'ai' ? 'howto_drawing_ai' : 'howto_drawing_credit')}`}
               </Text>
             )
           ) : null}
@@ -225,6 +262,7 @@ const styles = StyleSheet.create({
   titleTight: { marginBottom: 4 },
   meta: { fontSize: 15, marginBottom: 14 },
   photos: { alignSelf: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center' },
   photo: { height: 240, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
   badge: {
     position: 'absolute',

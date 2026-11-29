@@ -48,8 +48,8 @@ module.exports = async ({ load, shot, tap, tapLabel, scrollBy, sleep, evaluate, 
     await load(seed);
     await tapLabel(t.nav_profile);
     await scrollBy(3000);
-    // Empieza limpio en la tarjeta de idioma + tus datos.
-    await evaluate(`(() => { const el = [...document.querySelectorAll('div')].reverse().find((e) => (e.innerText || '').trim().toLowerCase() === ${JSON.stringify(t.profile_language.toLowerCase())}); if (el) { el.scrollIntoView({ block: 'start' }); const s = [...document.querySelectorAll('div')].find((d) => d.scrollHeight > d.clientHeight + 50 && getComputedStyle(d).overflowY !== 'visible'); if (s) s.scrollTop -= 40; } return !!el; })()`);
+    // Empieza limpio en la tarjeta "Tus datos" (copia, sin cuenta ni nube).
+    await evaluate(`(() => { const el = [...document.querySelectorAll('div')].reverse().find((e) => (e.innerText || '').trim().toLowerCase() === ${JSON.stringify(t.data_title.toLowerCase())}); if (el) { el.scrollIntoView({ block: 'start' }); const s = [...document.querySelectorAll('div')].find((d) => d.scrollHeight > d.clientHeight + 50 && getComputedStyle(d).overflowY !== 'visible'); if (s) s.scrollTop -= 40; } return !!el; })()`);
     await sleep(400);
     await n(5);
   }

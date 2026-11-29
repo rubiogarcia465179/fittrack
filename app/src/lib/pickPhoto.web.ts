@@ -2,11 +2,13 @@
  *  para que quepa en localStorage sin problemas. Devuelve un data URL o null. */
 export const canPickPhoto = true;
 
-export function pickPhoto(): Promise<string | null> {
+export function pickPhoto(_opts: { dataUrl?: boolean; camera?: boolean } = {}): Promise<string | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
+    // R-221: en el móvil, "capture" abre directamente la cámara.
+    if (_opts.camera) input.setAttribute('capture', 'environment');
     input.onchange = () => {
       const file = input.files && input.files[0];
       if (!file) return resolve(null);
@@ -33,3 +35,7 @@ export function pickPhoto(): Promise<string | null> {
     input.click();
   });
 }
+
+/** R-221: foto en el momento (en el navegador del móvil abre la cámara). */
+export const canTakePhoto = true;
+export const takePhoto = (): Promise<string | null> => pickPhoto({ camera: true });

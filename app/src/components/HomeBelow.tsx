@@ -14,6 +14,7 @@ import { sessionSets } from '../lib/gym';
 import { recordDays } from '../lib/records';
 import { MonthCalendar, type DayStat } from './Calendar';
 import { Chevron } from './Chevron';
+import { MuscleProgress } from './MuscleProgress';
 
 export function HomeBelow({
   exercises,
@@ -74,7 +75,14 @@ export function HomeBelow({
           onPickDay={(iso) => onOpenHistory(iso)}
         />
       </View>
+      ) : !rowsOnly ? (
+        // Primer arranque: una frase serena en vez de un calendario vacío.
+        <View style={[styles.calendar, styles.empty, { borderColor: p.border }]}>
+          <Text style={[styles.emptyText, { color: p.secondary }]}>{t('progress_empty')}</Text>
+        </View>
       ) : null}
+      {/* R-211: progreso por músculo (fuerza vs hace 4 semanas, series de la semana). */}
+      {calendarOnly ? null : <MuscleProgress sessions={sessions} exercises={exercises} />}
       {calendarOnly ? null : (
       <View style={[styles.rows, { borderTopColor: p.border }]}>
         <Row title={t('hist_title')} sub={t('home_history_sub', { count: sessions.length })} onPress={() => onOpenHistory()} />
@@ -108,6 +116,8 @@ const styles = StyleSheet.create({
   wrap: { width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 20 },
   calendar: { borderWidth: 1, borderRadius: 20, padding: 12, overflow: 'hidden' },
   rows: { marginTop: 20, borderTopWidth: StyleSheet.hairlineWidth },
+  empty: { borderStyle: 'dashed', paddingVertical: 28, paddingHorizontal: 20, alignItems: 'center' },
+  emptyText: { fontSize: 16, lineHeight: 23, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   rowMain: { flex: 1, minWidth: 0 },
   rowTitle: { fontSize: 16, fontWeight: '700' },

@@ -819,5 +819,65 @@
   "wall_handstand": [
     "Pino en pared",
     "Équilibre contre le mur"
+  ],
+  "air_squat": [
+    "Sentadilla sin peso",
+    "Squat au poids du corps"
+  ],
+  "reverse_lunge": [
+    "Zancada hacia atrás",
+    "Fente arrière"
+  ],
+  "side_lunge": [
+    "Zancada lateral",
+    "Fente latérale"
+  ],
+  "bulgarian_split_squat_bw": [
+    "Sentadilla búlgara con silla",
+    "Squat bulgare sur chaise"
+  ],
+  "single_leg_glute_bridge": [
+    "Puente de glúteo a una pierna",
+    "Pont fessier sur une jambe"
+  ],
+  "standing_calf_raise_bw": [
+    "Elevación de talones sin peso",
+    "Mollets au poids du corps"
+  ],
+  "bird_dog": [
+    "Bird dog",
+    "Bird dog"
+  ],
+  "reverse_snow_angels": [
+    "Ángeles de nieve boca abajo",
+    "Anges de neige inversés"
+  ],
+  "prone_ytw_raise": [
+    "Elevaciones Y-T-W boca abajo",
+    "Élévations Y-T-W à plat ventre"
+  ],
+  "plank_shoulder_taps": [
+    "Plancha con toques de hombro",
+    "Planche avec touches d’épaule"
+  ],
+  "inchworm": [
+    "Gusano",
+    "Chenille"
+  ],
+  "diamond_push_ups": [
+    "Flexiones diamante",
+    "Pompes diamant"
+  ],
+  "chair_dips": [
+    "Fondos en silla",
+    "Dips sur chaise"
+  ],
+  "mountain_climbers": [
+    "Escaladores",
+    "Grimpeurs"
+  ],
+  "skater_jumps": [
+    "Saltos de patinador",
+    "Sauts du patineur"
   ]
 }

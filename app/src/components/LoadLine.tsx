@@ -26,7 +26,12 @@ export function LoadLine({ equipment, kg, name_en, center = true }: { equipment?
     );
   }
   const side = load.perSide;
-  const text = side.length
+  // R-219: en barra Z se dice que es la típica (y cuánto pesa), con el total.
+  const text = load.ez
+    ? side.length
+      ? t('load_ez', { side: side.map(f).join(' + '), bar: f(load.bar), total: f(load.total) })
+      : t('load_ez_only', { bar: f(load.bar) })
+    : side.length
     ? t('load_barbell', { side: side.map(f).join(' + '), bar: f(load.bar), total: f(load.total) })
     : t('load_bar_only', { bar: f(load.bar) });
   return (

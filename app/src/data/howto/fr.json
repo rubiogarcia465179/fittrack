@@ -1023,5 +1023,80 @@
   "Mains au sol devant un mur.",
   "Élance-toi jusqu'à poser les talons contre le mur.",
   "Tiens bras tendus. Entraîne-toi avec prudence."
+ ],
+ "air_squat": [
+  "Debout, pieds à largeur d’épaules, pointes légèrement ouvertes.",
+  "Descends les hanches en arrière comme pour t’asseoir, poitrine haute, genoux dans l’axe des pieds.",
+  "Descends aussi bas que possible dos droit, puis remonte en poussant sur tout le pied."
+ ],
+ "reverse_lunge": [
+  "Debout, bien droit, pieds à largeur de hanches.",
+  "Recule un pied et descends jusqu’à ce que les deux genoux forment environ 90°, le genou arrière juste au-dessus du sol.",
+  "Pousse sur le talon avant pour revenir ; alterne les jambes."
+ ],
+ "side_lunge": [
+  "Debout, pieds joints, poitrine haute.",
+  "Fais un grand pas sur le côté et pousse les hanches en arrière au-dessus de cette jambe, l’autre reste tendue.",
+  "Pousse sur la jambe pliée pour revenir ; alterne les côtés."
+ ],
+ "bulgarian_split_squat_bw": [
+  "Place-toi à un grand pas devant une chaise stable ou le canapé et pose le dessus du pied arrière dessus.",
+  "Descends à la verticale jusqu’à ce que la cuisse avant soit presque parallèle au sol, poitrine haute.",
+  "Remonte en poussant sur le talon avant ; fais toutes les répétitions puis change de jambe."
+ ],
+ "single_leg_glute_bridge": [
+  "Allongé sur le dos, genoux pliés, pieds à plat ; tends une jambe en l’air.",
+  "Pousse sur le talon au sol et monte les hanches jusqu’à aligner le corps.",
+  "Serre les fessiers en haut, redescends lentement ; fais toutes les répétitions puis change de jambe."
+ ],
+ "standing_calf_raise_bw": [
+  "Debout, pieds à largeur de hanches ; tiens-toi au mur (sur une marche si tu en as une).",
+  "Monte sur la pointe des pieds le plus haut possible et marque une pause.",
+  "Redescends lentement les talons jusqu’en bas."
+ ],
+ "bird_dog": [
+  "À quatre pattes : mains sous les épaules, genoux sous les hanches, dos plat.",
+  "Tends un bras devant et la jambe opposée derrière jusqu’à l’alignement du corps.",
+  "Tiens une respiration sans tourner les hanches, reviens et change de côté."
+ ],
+ "reverse_snow_angels": [
+  "À plat ventre, bras le long du corps, paumes vers le sol ; décolle un peu la poitrine et les bras.",
+  "Balaye les bras en un grand arc au-dessus de la tête sans toucher le sol.",
+  "Ramène-les lentement aux hanches ; nuque longue, regard vers le sol."
+ ],
+ "prone_ytw_raise": [
+  "À plat ventre, front sur une serviette, pouces vers le haut.",
+  "Monte les bras en Y, puis en T, puis en W, en serrant les omoplates à chaque fois.",
+  "Tiens chaque forme une seconde et redescends lentement ; nuque détendue."
+ ],
+ "plank_shoulder_taps": [
+  "En planche haute : mains sous les épaules, corps droit, pieds un peu plus écartés que les hanches.",
+  "Lève une main et touche l’épaule opposée sans que les hanches bougent.",
+  "Repose-la et change de main ; lentement, avec contrôle."
+ ],
+ "inchworm": [
+  "Debout, penche-toi et pose les mains au sol (plie les genoux si besoin).",
+  "Avance avec les mains jusqu’à la planche haute.",
+  "Ramène les mains vers les pieds et redresse-toi."
+ ],
+ "diamond_push_ups": [
+  "Mains sous la poitrine, pouces et index qui se touchent (un diamant) ; corps droit.",
+  "Descends la poitrine vers les mains, coudes près du corps.",
+  "Repousse vers le haut ; sur les genoux si c’est trop dur."
+ ],
+ "chair_dips": [
+  "Assieds-toi au bord d’une chaise stable contre un mur, mains près des hanches ; fais glisser les hanches hors du siège.",
+  "Plie les coudes vers l’arrière et descends jusqu’à environ 90°, épaules basses.",
+  "Pousse sur les mains pour tendre les bras ; plie les genoux pour faciliter."
+ ],
+ "mountain_climbers": [
+  "En planche haute, mains sous les épaules, dos plat.",
+  "Ramène un genou vers la poitrine, puis alterne les jambes comme en courant.",
+  "Hanches basses, abdos serrés ; commence lentement puis accélère."
+ ],
+ "skater_jumps": [
+  "Debout sur une jambe, genou légèrement plié, poitrine haute.",
+  "Saute sur le côté sur l’autre pied et croise la jambe arrière derrière toi en balançant les bras.",
+  "Atterris en douceur et repars ; pose le pied arrière pour faciliter."
  ]
 }

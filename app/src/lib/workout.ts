@@ -65,6 +65,11 @@ export interface WorkoutPlanExercise {
   rest_sec: number;
   recommended_weight_kg: number; // 0 = peso corporal / sin carga
   weight_source: 'benchmark' | 'history' | 'conservative' | 'bodyweight';
+  /** R-208: motivo del descanso ('heavy', 'compound'…; ver lib/rest). */
+  rest_why?: import('./rest').RestWhy;
+  /** R-209: de dónde sale el peso del historial ('up', 'same', 'down', 'back', 'reps') y de cuántas sesiones. */
+  weight_why?: import('./progression').HistoryWhy;
+  weight_n?: number;
 }
 
 export interface WorkoutPlan {
@@ -107,6 +112,25 @@ export function isBodyweightExercise(e: ExerciseRow): boolean {
   if (BODY_WEIGHT_HINTS.some((h) => name.includes(h))) return true;
   if (FREE_WEIGHT_HINTS.some((m) => hay.includes(m))) return false;
   return BODY_WEIGHT_HINTS.some((h) => hay.includes(h));
+}
+
+/** Sin gimnasio: nada de máquinas, poleas ni barras fijas. */
+const NEEDS_GYM = /machine|smith|cable|pulley|pulldown|pull down|leg curl|leg press|leg extension|hack|scott|butterfly|lever|hyperextension|roman chair/i;
+/** "Sin material": tampoco barra, paralelas ni anillas (los fondos en silla sí). */
+const NEEDS_BAR = /chin|pull-up|pull up|hanging|muscle.?up|deadhang|l hold|ring|braced|weighted|plate/i;
+// Fondos: en paralelas o banco no; en silla sí (sin lookbehind: no todos los motores lo tienen).
+const needsBar = (n: string) => NEEDS_BAR.test(n) || (/dip/i.test(n) && !/chair dip/i.test(n));
+/** Demasiado técnico para un plan automático. */
+const TOO_HARD = /handstand|pistol|muscle.?up|snatch|snach|clean|turkish/i;
+
+/** Lo que el planificador puede proponer (plan y entreno libre): nada avanzado y solo lo que permite el material. */
+export function plannerAllows(e: ExerciseRow, mode: EquipmentMode): boolean {
+  return !(
+    e.level === 'advanced' ||
+    TOO_HARD.test(e.name_en) ||
+    (mode !== 'full_gym' && (NEEDS_GYM.test(e.name_en) || e.equipment === 'machine' || e.equipment === 'cable')) ||
+    (mode === 'bodyweight' && needsBar(e.name_en))
+  );
 }
 
 /** ¿Es compatible el ejercicio con el modo de equipamiento elegido? */
@@ -201,6 +225,19 @@ export function applyTired<T extends { sets: number; recommended_weight_kg: numb
     const w = r.recommended_weight_kg > 0 ? Math.max(2.5, roundW(r.recommended_weight_kg * f)) : 0;
     return { ...r, sets: Math.max(2, r.sets - 1), recommended_weight_kg: w };
   });
+}
+
+/**
+ * Ejercicios de AGUANTAR (Steve Jobs 2026-11-28): se hacen en segundos, no en
+ * repeticiones ("3 × 30 s" y cuenta atrás en la sesión). Lista explícita: un
+ * nombre con "plank" puede moverse (toques de hombro, up-downs).
+ */
+export const HOLD_IDS: ReadonlySet<string> = new Set(['plank', 'side_plank', 'reverse_plank', 'hollow_hold', 'l_hold', 'wall_squat', 'wall_handstand', 'deadhang', 'axe_hold', 'hercules_pillars']);
+export const isHold = (id: string) => HOLD_IDS.has(id);
+/** Segundos por serie de un aguante: 30 s; 45 s si el objetivo es resistencia. */
+export function holdSeconds(goals: Goal | Goal[]): number {
+  const g = typeof goals === 'string' ? [goals] : goals;
+  return g.includes('endurance') ? 45 : 30;
 }
 
 /** Reps objetivo a partir del objetivo + intensidad (ajuste fino). */

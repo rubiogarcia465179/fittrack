@@ -6,6 +6,13 @@
   "lang": "en",
   "checked": "2026-11-16"
  },
+ "air_squat": {
+  "url": "https://www.youtube.com/watch?v=ZLJBfYF_oO0",
+  "title": "Bodyweight Squat: How To (3 steps to proper form)",
+  "channel": "Born Fitness",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
  "arnold_shoulder_press": {
   "url": "https://www.youtube.com/watch?v=6Z15_WdXmVw",
   "title": "Arnold Press - Shoulder Exercise - Proper Form Tutorial",
@@ -139,6 +146,13 @@
   "lang": "en",
   "checked": "2026-11-16"
  },
+ "bird_dog": {
+  "url": "https://www.youtube.com/watch?v=Y_NGGmPH8zA",
+  "title": "How to Do a Bird Dog Correctly | Core Exercise Form Guide",
+  "channel": "BACK2BASICS",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
  "body_ups": {
   "url": "https://www.youtube.com/watch?v=L4oFJRDAU4Q",
   "title": "Up and Down Plank",
@@ -152,6 +166,13 @@
   "channel": "Strongman Online Method World Wide",
   "lang": "en",
   "checked": "2026-11-16"
+ },
+ "bulgarian_split_squat_bw": {
+  "url": "https://www.youtube.com/watch?v=4-qkLYDckys",
+  "title": "How To Do A BODYWEIGHT BULGARIAN SPLIT SQUAT | Exercise Demonstration Video and Guide",
+  "channel": "Live Lean TV Daily Exercises",
+  "lang": "en",
+  "checked": "2026-11-28"
  },
  "burpees": {
   "url": "https://www.youtube.com/watch?v=NCqbpkoiyXE",
@@ -215,6 +236,13 @@
   "channel": "Live Lean TV Daily Exercises",
   "lang": "en",
   "checked": "2026-11-16"
+ },
+ "chair_dips": {
+  "url": "https://www.youtube.com/watch?v=o3W5yCJnqxg",
+  "title": "How to do a chair dip safely and correctly   triceps and shoulders",
+  "channel": "Nielsen Fitness Premium In-Home (and Virtual) Personal Training",
+  "lang": "en",
+  "checked": "2026-11-28"
  },
  "chin_ups": {
   "url": "https://www.youtube.com/watch?v=e1YSApl-QcM",
@@ -341,6 +369,13 @@
   "channel": "Colossus Fitness",
   "lang": "en",
   "checked": "2026-11-16"
+ },
+ "diamond_push_ups": {
+  "url": "https://www.youtube.com/watch?v=kGhDnFwMY3E",
+  "title": "Diamond Push Ups For Beginners | Proper Form & Progression",
+  "channel": "Minus The Gym",
+  "lang": "en",
+  "checked": "2026-11-28"
  },
  "dips_2": {
   "url": "https://www.youtube.com/watch?v=yN6Q1UI_xkE",
@@ -580,6 +615,13 @@
   "lang": "en",
   "checked": "2026-11-16"
  },
+ "inchworm": {
+  "url": "https://www.youtube.com/watch?v=ml3MdmCkwbQ",
+  "title": "Inchworm: How To (3 steps to proper form)",
+  "channel": "Born Fitness",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
  "incline_bench_press": {
   "url": "https://www.youtube.com/watch?v=SrqOu55lrYU",
   "title": "How To: Incline Barbell Bench Press | 3 GOLDEN RULES! (MADE BETTER!)",
@@ -811,6 +853,13 @@
   "lang": "en",
   "checked": "2026-11-16"
  },
+ "mountain_climbers": {
+  "url": "https://www.youtube.com/watch?v=gW-q50V6Z_0",
+  "title": "Mountain Climbers: How To (3 steps to proper form)",
+  "channel": "Born Fitness",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
  "muscle_up": {
   "url": "https://www.youtube.com/watch?v=igq-oM7McmE",
   "title": "How to Muscle Up in 4 Steps - The Easiest Way",
@@ -881,6 +930,13 @@
   "lang": "en",
   "checked": "2026-11-16"
  },
+ "plank_shoulder_taps": {
+  "url": "https://www.youtube.com/watch?v=NV55raYCP0E",
+  "title": "How to Do Plank Shoulder Taps (Core Stability + Control)",
+  "channel": "Nottingham Physio",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
  "power_clean": {
   "url": "https://www.youtube.com/watch?v=5vVSGITznQk",
   "title": "How to Power Clean [From Olympic Weightlifter Darren Barnes]",
@@ -901,6 +957,13 @@
   "channel": "Wellen",
   "lang": "en",
   "checked": "2026-11-16"
+ },
+ "prone_ytw_raise": {
+  "url": "https://www.youtube.com/watch?v=egcK49J5Q-Y",
+  "title": "Prone I-Y-T-W Raise",
+  "channel": "kafetters",
+  "lang": "en",
+  "checked": "2026-11-28"
  },
  "pull_ups": {
   "url": "https://www.youtube.com/watch?v=p40iUjf02j0",
@@ -965,12 +1028,26 @@
   "lang": "en",
   "checked": "2026-11-16"
  },
+ "reverse_lunge": {
+  "url": "https://www.youtube.com/watch?v=-HjB2x75haE",
+  "title": "Reverse Lunge: How To (3 steps to proper form)",
+  "channel": "Born Fitness",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
  "reverse_plank": {
   "url": "https://www.youtube.com/watch?v=bnu5b61vqGQ",
   "title": "How to do a Reverse Plank | The Right Way | Well+Good",
   "channel": "Well+Good",
   "lang": "en",
   "checked": "2026-11-16"
+ },
+ "reverse_snow_angels": {
+  "url": "https://www.youtube.com/watch?v=Q-nAkTZb49g",
+  "title": "Reverse Snow Angels - (Back) Body Weight Exercise Tutorials",
+  "channel": "Simple Simon's Education",
+  "lang": "en",
+  "checked": "2026-11-28"
  },
  "ring_dips": {
   "url": "https://www.youtube.com/watch?v=EyA7h8zCmkQ",
@@ -1119,6 +1196,13 @@
   "lang": "en",
   "checked": "2026-11-16"
  },
+ "side_lunge": {
+  "url": "https://www.youtube.com/watch?v=Vx6mQXEj8kw",
+  "title": "Lateral Lunges: How To (3 steps to proper form)",
+  "channel": "Born Fitness",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
  "side_lying_external_rotation": {
   "url": "https://www.youtube.com/watch?v=v5bPOsQbq7g",
   "title": "Side Lying External Rotation",
@@ -1147,6 +1231,13 @@
   "lang": "en",
   "checked": "2026-11-16"
  },
+ "single_leg_glute_bridge": {
+  "url": "https://www.youtube.com/watch?v=kZwLhgwfkwc",
+  "title": "Single Leg Glute Bridge (Exercise Library)",
+  "channel": "Horton Barbell",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
  "sit_ups": {
   "url": "https://www.youtube.com/watch?v=jDwoBqPH0jk",
   "title": "How to Do a Sit-Up Properly | Gym Workout",
@@ -1160,6 +1251,13 @@
   "channel": "LIVESTRONG",
   "lang": "en",
   "checked": "2026-11-16"
+ },
+ "skater_jumps": {
+  "url": "https://www.youtube.com/watch?v=9_jLW6VkU8A",
+  "title": "Speed Skaters Exercise (Skater Hops): Proper Form",
+  "channel": "BuiltLean®",
+  "lang": "en",
+  "checked": "2026-11-28"
  },
  "skipping_standard": {
   "url": "https://www.youtube.com/watch?v=u3zgHI8QnqE",
@@ -1210,6 +1308,13 @@
   "lang": "en",
   "checked": "2026-11-16"
  },
+ "standing_calf_raise_bw": {
+  "url": "https://www.youtube.com/watch?v=Wh8EXjjr6JU",
+  "title": "Bodyweight Calf Raises (Exercise Library)",
+  "channel": "Horton Barbell",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
  "standing_calf_raises": {
   "url": "https://www.youtube.com/watch?v=SVtg-1loH4c",
   "title": "How to PROPERLY Standing Calf Raise | Tips & Common Mistakes",
@@ -1251,6 +1356,118 @@
   "channel": "Colossus Fitness",
   "lang": "en",
   "checked": "2026-11-16"
+ },
+ "stretch:butterfly": {
+  "url": "https://www.youtube.com/watch?v=affyFqQjyf8",
+  "title": "Pelvic Mobility: Butterfly Adductor Stretches",
+  "channel": "Rehab United",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:calf_wall": {
+  "url": "https://www.youtube.com/watch?v=3de1AjRqpfA",
+  "title": "NUHS Physiotherapy - Gastrocnemius Stretch",
+  "channel": "National University Hospital (NUH) Singapore",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:cat_cow": {
+  "url": "https://www.youtube.com/watch?v=IPEXJ4FHDXQ",
+  "title": "How to do the Cat Cow Stretch",
+  "channel": "RangeMaster Range-of-Motion",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:chest_doorway": {
+  "url": "https://www.youtube.com/watch?v=069o76BafTk",
+  "title": "OMPT Specialists - Physical Therapy Practical Tips: Doorway Pec Stretch",
+  "channel": "OMPT Specialists",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:child_pose": {
+  "url": "https://www.youtube.com/watch?v=6USdGiJ1BaA",
+  "title": "Correct Technique for Childs Pose Stretch | Plus Easier and Harder Variations",
+  "channel": "Doctor O'Donovan",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:cobra": {
+  "url": "https://www.youtube.com/watch?v=fwpCc_Cw3rw",
+  "title": "UOA Demonstrates the Cobra Position Stretch",
+  "channel": "University Orthopaedic Associates",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:figure_four": {
+  "url": "https://www.youtube.com/watch?v=DnB4DdHja78",
+  "title": "Figure 4 Piriformis Stretch",
+  "channel": "PremierPTJax",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:hamstring_seated": {
+  "url": "https://www.youtube.com/watch?v=9ywIMCH7TJQ",
+  "title": "NUHS Physiotherapy - Hamstring stretch in sitting",
+  "channel": "National University Hospital (NUH) Singapore",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:hip_flexor_lunge": {
+  "url": "https://www.youtube.com/watch?v=KhfvsyeGCjo",
+  "title": "Lower Extremity Exercise - Kneeling Hip Flexor Stretch - Zion Physical Therapy Video",
+  "channel": "Zion Physical Therapy",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:neck_side": {
+  "url": "https://www.youtube.com/watch?v=R0lkMPT53qA",
+  "title": "How to do a neck side bend stretch",
+  "channel": "Rehab My Patient",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:quad_standing": {
+  "url": "https://www.youtube.com/watch?v=kzAsm4WQqvQ",
+  "title": "How To Do A Standing Quad Stretch",
+  "channel": "PureGym",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:shoulder_cross": {
+  "url": "https://www.youtube.com/watch?v=uNmWSg705JA",
+  "title": "How To Do A Cross Body Shoulder Stretch | BluePhoenixFitness.com",
+  "channel": "BluePhoenix Fitness",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:side_bend": {
+  "url": "https://www.youtube.com/watch?v=Vko-SJok-fk",
+  "title": "How to do a standing side bend.",
+  "channel": "Cleveland Clinic",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:spinal_twist": {
+  "url": "https://www.youtube.com/watch?v=6SZNflspv_U",
+  "title": "Spinal Twist, Supine",
+  "channel": "The Sustainable Training Method",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:triceps_overhead": {
+  "url": "https://www.youtube.com/watch?v=o71LMT6ah48",
+  "title": "How to Do Overhead Triceps Stretch",
+  "channel": "Blind Athletes Exercise",
+  "lang": "en",
+  "checked": "2026-11-28"
+ },
+ "stretch:upper_back_hug": {
+  "url": "https://www.youtube.com/watch?v=EX79wuWLcZc",
+  "title": "Rhomboid Stretch in Long Sitting - Ask Doctor Jo",
+  "channel": "AskDoctorJo",
+  "lang": "en",
+  "checked": "2026-11-28"
  },
  "sumo_deadlift": {
   "url": "https://www.youtube.com/watch?v=XsrD5y8EIKU",

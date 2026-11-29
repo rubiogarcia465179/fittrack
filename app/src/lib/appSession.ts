@@ -14,7 +14,8 @@ import type { LogEntry } from './webLog';
 export function wsExercises(s: WsState): ExerciseLog[] {
   const byId = new Map<string, ExerciseLog>();
   for (const e of s.ex) {
-    const done = e.sets.filter((x) => x.done_at);
+    // R-214: el calentamiento no cuenta en el historial (ni en récords ni en series de la semana).
+    const done = e.sets.filter((x) => x.done_at && !x.warm);
     if (!done.length) continue;
     const sets: SetLog[] = done.map((x) =>
       e.cardio

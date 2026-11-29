@@ -34,7 +34,8 @@ export interface LogEntry {
 export function entryFromSession(s: WsState, date: string, extra = false): LogEntry | null {
   const ex: LogExercise[] = [];
   for (const e of s.ex) {
-    const done = e.sets.filter((x) => x.done_at);
+    // El calentamiento no se guarda (igual que en la app, R-214).
+    const done = e.sets.filter((x) => x.done_at && !x.warm);
     if (!done.length) continue;
     const last = done[done.length - 1];
     ex.push(e.cardio ? { id: e.id, sets: 1, reps: 0, kg: 0, min: last.min || 0 } : { id: e.id, sets: done.length, reps: last.reps, kg: e.bodyweight ? 0 : last.kg });

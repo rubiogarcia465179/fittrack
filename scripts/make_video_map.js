@@ -11,6 +11,9 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const src = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/exercises/videos.json'), 'utf8'));
 const ids = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/exercises/all.json'), 'utf8')).exercises.map((e) => e.id));
+// R-210: los estiramientos (app/src/lib/stretch.ts) también tienen vídeo: clave "stretch:<id>".
+const stretchSrc = fs.readFileSync(path.join(ROOT, 'app/src/lib/stretch.ts'), 'utf8');
+for (const m of stretchSrc.matchAll(/\n  S\('([a-z_]+)'/g)) ids.add('stretch:' + m[1]);
 const entries = Object.entries(src).filter(([id, v]) => ids.has(id) && v && /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(v.url));
 const ts = `// GENERADO por scripts/make_video_map.js — no editar a mano.
 // Un vídeo de YouTube en inglés por ejercicio, comprobado (R-133).

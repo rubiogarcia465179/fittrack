@@ -2,9 +2,9 @@
   "dataset": "fittrack.exercises",
   "version": 3,
   "source": "real",
-  "source_note": "Base: dataset de wger (CC-BY-SA, créditos: https://wger.de/about), extraído de la wheel de PyPI `wger 2.1` (sha256 eeb67b4184137b83…); la API de wger.de sigue bloqueada por el proxy del sandbox. name_nl y level son curados localmente (wger no publica NL ni dificultad); 16 ejercicios sin instrucción en wger llevan pasos generados localmente. Imágenes: placeholders generados (fotos de wger en static.wger.de, inaccesible). Atribución por ejercicio en campos `license`/`credit`. name_es/name_fr: traducciones locales curadas (no de wger), en data/exercises/names-i18n.json.",
+  "source_note": "Base: dataset de wger (CC-BY-SA, créditos: https://wger.de/about), extraído de la wheel de PyPI `wger 2.1` (sha256 eeb67b4184137b83…); la API de wger.de sigue bloqueada por el proxy del sandbox. name_nl y level son curados localmente (wger no publica NL ni dificultad); 16 ejercicios sin instrucción en wger llevan pasos generados localmente. Imágenes: placeholders generados (fotos de wger en static.wger.de, inaccesible). Atribución por ejercicio en campos `license`/`credit`. name_es/name_fr: traducciones locales curadas (no de wger), en data/exercises/names-i18n.json. R-226: 15 ejercicios sin material curados localmente por FitTrack (source \"curated\", con vídeo comprobado).",
   "generated_at": "2026-10-31",
-  "count": 205,
+  "count": 220,
   "groups": [
     "chest",
     "back",
@@ -5548,6 +5548,374 @@
       "name_fr": "Équilibre contre le mur",
       "display_en": "Wall handstand hold",
       "display_nl": "Handstand tegen de muur"
+    },
+    {
+      "id": "air_squat",
+      "name_en": "Bodyweight squat",
+      "name_nl": "Squat zonder gewicht",
+      "muscle_group": "legs",
+      "secondary_muscles": [
+        "glutes"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Stand with your feet shoulder-width apart, toes slightly out.",
+        "Sit your hips back and down as if onto a chair, chest up, knees over your toes.",
+        "Go as low as you can with a flat back, then push through your whole foot to stand."
+      ],
+      "image": "/images/exercises/air_squat.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Sentadilla sin peso",
+      "name_fr": "Squat au poids du corps",
+      "display_en": "Bodyweight squat",
+      "display_nl": "Squat zonder gewicht"
+    },
+    {
+      "id": "reverse_lunge",
+      "name_en": "Reverse lunge",
+      "name_nl": "Achterwaartse lunge",
+      "muscle_group": "legs",
+      "secondary_muscles": [
+        "glutes"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Stand tall with your feet hip-width apart.",
+        "Step one foot back and lower until both knees are bent about 90°, back knee just above the floor.",
+        "Push through the front heel to return; alternate legs."
+      ],
+      "image": "/images/exercises/reverse_lunge.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Zancada hacia atrás",
+      "name_fr": "Fente arrière",
+      "display_en": "Reverse lunge",
+      "display_nl": "Achterwaartse lunge"
+    },
+    {
+      "id": "side_lunge",
+      "name_en": "Side lunge",
+      "name_nl": "Zijwaartse lunge",
+      "muscle_group": "legs",
+      "secondary_muscles": [
+        "adductors",
+        "glutes"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Stand with your feet together, chest up.",
+        "Take a wide step to the side and sit your hips back over that leg, the other leg straight.",
+        "Push off the bent leg to return; alternate sides."
+      ],
+      "image": "/images/exercises/side_lunge.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Zancada lateral",
+      "name_fr": "Fente latérale",
+      "display_en": "Side lunge",
+      "display_nl": "Zijwaartse lunge"
+    },
+    {
+      "id": "bulgarian_split_squat_bw",
+      "name_en": "Bulgarian split squat on a chair",
+      "name_nl": "Bulgaarse split squat op een stoel",
+      "muscle_group": "legs",
+      "secondary_muscles": [
+        "glutes"
+      ],
+      "equipment": "bodyweight",
+      "level": "intermediate",
+      "aliases": [],
+      "instructions": [
+        "Stand a big step in front of a stable chair or sofa and rest the top of your back foot on it.",
+        "Lower straight down until the front thigh is about parallel to the floor, chest up.",
+        "Push through the front heel to rise; do all reps, then switch legs."
+      ],
+      "image": "/images/exercises/bulgarian_split_squat_bw.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Sentadilla búlgara con silla",
+      "name_fr": "Squat bulgare sur chaise",
+      "display_en": "Bulgarian split squat on a chair",
+      "display_nl": "Bulgaarse split squat op een stoel"
+    },
+    {
+      "id": "single_leg_glute_bridge",
+      "name_en": "Single-leg glute bridge",
+      "name_nl": "Bilbrug op één been",
+      "muscle_group": "legs",
+      "secondary_muscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Lie on your back, knees bent, feet flat; straighten one leg in the air.",
+        "Push through the heel on the floor and lift your hips until your body is in a straight line.",
+        "Squeeze your glutes at the top, lower slowly; do all reps, then switch legs."
+      ],
+      "image": "/images/exercises/single_leg_glute_bridge.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Puente de glúteo a una pierna",
+      "name_fr": "Pont fessier sur une jambe",
+      "display_en": "Single-leg glute bridge",
+      "display_nl": "Bilbrug op één been"
+    },
+    {
+      "id": "standing_calf_raise_bw",
+      "name_en": "Bodyweight calf raise",
+      "name_nl": "Kuitheffen zonder gewicht",
+      "muscle_group": "legs",
+      "secondary_muscles": [
+        "calves"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Stand tall, feet hip-width apart; hold a wall for balance (on a step if you have one).",
+        "Rise onto the balls of your feet as high as you can and pause.",
+        "Lower your heels slowly all the way down."
+      ],
+      "image": "/images/exercises/standing_calf_raise_bw.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Elevación de talones sin peso",
+      "name_fr": "Mollets au poids du corps",
+      "display_en": "Bodyweight calf raise",
+      "display_nl": "Kuitheffen zonder gewicht"
+    },
+    {
+      "id": "bird_dog",
+      "name_en": "Bird dog",
+      "name_nl": "Bird dog",
+      "muscle_group": "back",
+      "secondary_muscles": [
+        "core",
+        "glutes"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "On hands and knees: hands under shoulders, knees under hips, back flat.",
+        "Reach one arm forward and the opposite leg back until both are level with your body.",
+        "Hold for a breath without twisting your hips, return and switch sides."
+      ],
+      "image": "/images/exercises/bird_dog.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Bird dog",
+      "name_fr": "Bird dog",
+      "display_en": "Bird dog",
+      "display_nl": "Bird dog"
+    },
+    {
+      "id": "reverse_snow_angels",
+      "name_en": "Reverse snow angels",
+      "name_nl": "Omgekeerde sneeuwengel",
+      "muscle_group": "back",
+      "secondary_muscles": [
+        "shoulders"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Lie face down, arms by your sides, palms down; lift your chest and arms slightly off the floor.",
+        "Sweep your arms in a wide arc over your head, keeping them off the floor.",
+        "Sweep them back to your hips slowly; keep your neck long and look at the floor."
+      ],
+      "image": "/images/exercises/reverse_snow_angels.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Ángeles de nieve boca abajo",
+      "name_fr": "Anges de neige inversés",
+      "display_en": "Reverse snow angels",
+      "display_nl": "Omgekeerde sneeuwengel"
+    },
+    {
+      "id": "prone_ytw_raise",
+      "name_en": "Prone Y-T-W raise",
+      "name_nl": "Y-T-W op je buik",
+      "muscle_group": "shoulders",
+      "secondary_muscles": [
+        "back"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Lie face down, forehead on a towel, thumbs pointing up.",
+        "Lift your arms into a Y, then a T, then a W, squeezing your shoulder blades together each time.",
+        "Hold each shape for a second and lower slowly; neck stays relaxed."
+      ],
+      "image": "/images/exercises/prone_ytw_raise.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Elevaciones Y-T-W boca abajo",
+      "name_fr": "Élévations Y-T-W à plat ventre",
+      "display_en": "Prone Y-T-W raise",
+      "display_nl": "Y-T-W op je buik"
+    },
+    {
+      "id": "plank_shoulder_taps",
+      "name_en": "Plank shoulder taps",
+      "name_nl": "Plank met schoudertikken",
+      "muscle_group": "shoulders",
+      "secondary_muscles": [
+        "core"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Start in a high plank: hands under shoulders, body straight, feet a bit wider than hips.",
+        "Lift one hand and tap the opposite shoulder without letting your hips rock.",
+        "Put it back and switch hands; slow and controlled."
+      ],
+      "image": "/images/exercises/plank_shoulder_taps.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Plancha con toques de hombro",
+      "name_fr": "Planche avec touches d’épaule",
+      "display_en": "Plank shoulder taps",
+      "display_nl": "Plank met schoudertikken"
+    },
+    {
+      "id": "inchworm",
+      "name_en": "Inchworm",
+      "name_nl": "Inchworm",
+      "muscle_group": "core",
+      "secondary_muscles": [
+        "shoulders",
+        "hamstrings"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Stand tall, bend forward and put your hands on the floor (bend your knees if needed).",
+        "Walk your hands forward until you are in a high plank.",
+        "Walk your hands back to your feet and stand up."
+      ],
+      "image": "/images/exercises/inchworm.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Gusano",
+      "name_fr": "Chenille",
+      "display_en": "Inchworm",
+      "display_nl": "Inchworm"
+    },
+    {
+      "id": "diamond_push_ups",
+      "name_en": "Diamond push-ups",
+      "name_nl": "Diamant-push-ups",
+      "muscle_group": "arms",
+      "secondary_muscles": [
+        "chest",
+        "triceps"
+      ],
+      "equipment": "bodyweight",
+      "level": "intermediate",
+      "aliases": [],
+      "instructions": [
+        "Hands under your chest with thumbs and index fingers touching (a diamond); body straight.",
+        "Lower your chest to your hands, elbows close to your body.",
+        "Push back up; on your knees if it is too hard."
+      ],
+      "image": "/images/exercises/diamond_push_ups.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Flexiones diamante",
+      "name_fr": "Pompes diamant",
+      "display_en": "Diamond push-ups",
+      "display_nl": "Diamant-push-ups"
+    },
+    {
+      "id": "chair_dips",
+      "name_en": "Chair dips",
+      "name_nl": "Dips op een stoel",
+      "muscle_group": "arms",
+      "secondary_muscles": [
+        "triceps",
+        "shoulders"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Sit on the edge of a stable chair against a wall, hands next to your hips; slide your hips off the seat.",
+        "Bend your elbows straight back and lower until they are about 90°, shoulders down.",
+        "Push through your hands to straighten your arms; bend your knees to make it easier."
+      ],
+      "image": "/images/exercises/chair_dips.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Fondos en silla",
+      "name_fr": "Dips sur chaise",
+      "display_en": "Chair dips",
+      "display_nl": "Dips op een stoel"
+    },
+    {
+      "id": "mountain_climbers",
+      "name_en": "Mountain climbers",
+      "name_nl": "Mountain climbers",
+      "muscle_group": "cardio",
+      "secondary_muscles": [
+        "core",
+        "shoulders"
+      ],
+      "equipment": "bodyweight",
+      "level": "beginner",
+      "aliases": [],
+      "instructions": [
+        "Start in a high plank, hands under shoulders, back flat.",
+        "Drive one knee toward your chest, then switch legs in a running rhythm.",
+        "Keep your hips low and your core tight; start slow, then speed up."
+      ],
+      "image": "/images/exercises/mountain_climbers.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Escaladores",
+      "name_fr": "Grimpeurs",
+      "display_en": "Mountain climbers",
+      "display_nl": "Mountain climbers"
+    },
+    {
+      "id": "skater_jumps",
+      "name_en": "Skater jumps",
+      "name_nl": "Schaatssprongen",
+      "muscle_group": "cardio",
+      "secondary_muscles": [
+        "legs",
+        "glutes"
+      ],
+      "equipment": "bodyweight",
+      "level": "intermediate",
+      "aliases": [],
+      "instructions": [
+        "Stand on one leg, knee slightly bent, chest up.",
+        "Jump sideways onto the other foot and let the back leg cross behind you, swinging your arms.",
+        "Land softly and jump back; touch the back foot down to make it easier."
+      ],
+      "image": "/images/exercises/skater_jumps.png",
+      "source": "curated",
+      "source_note": "FitTrack R-226 (2026-11-28): ejercicio sin material curado localmente (no viene de wger); pasos redactados por FitTrack; vídeo de YouTube comprobado con oEmbed.",
+      "name_es": "Saltos de patinador",
+      "name_fr": "Sauts du patineur",
+      "display_en": "Skater jumps",
+      "display_nl": "Schaatssprongen"
     }
   ]
 }

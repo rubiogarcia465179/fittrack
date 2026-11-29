@@ -231,6 +231,19 @@ con barra "‹ Inicio" arriba (Inicio sigue marcado en la barra).
 - Futuro: por qué se usa y favoritos de atletas con cita verificable
   (Fase 14); 3 fotos por ejercicio (Fase 13).
 
+### Fase 30 (R-208…R-223, 2026-11-28)
+- **Descanso**: según objetivo (fuerza 3 min base, hasta 4 en pesadas; músculo 2 min multiarticular / 1:30 aislado; definición y grasa
+  60–75 s; resistencia 30 s), carga, movimiento, Cansadísimo, reps falladas y tiempo restante; motivo en una línea bajo la cuenta atrás.
+- **Pesos**: de tus últimas sesiones de ese ejercicio (subir / igual / bajar / volver tras pausa / otras reps), motivo junto al peso.
+- **Orden por puesto**: lo del mismo banco o mancuernas seguido si trabaja otro músculo; multiarticulares primero.
+- **Calentamiento**: 8 × 50 % y 4 × 75 % en el primer ejercicio con carga (no se guarda).
+- **Estiramientos**: una opción más de "¿Qué entrenas?"; 5–20 min, sin material; sesión con cuenta atrás, cambio de lado, vídeo.
+- **Entreno libre**: "Crear entrenamiento desde 0" bajo el plan: eliges cada ejercicio sobre la marcha (Otra serie · Siguiente · Terminar).
+- **Progreso**: "Tus músculos" (fuerza vs hace 4 semanas, series de la semana frente a 10, aviso tras 10 días sin entrenar).
+- **Semana de descarga** sugerida desde tus datos (aceptar / ahora no); **récords personales** al terminar.
+- **Al terminar**: Hacer foto · De la galería. **Historial**: acordeón (resumen; abrir uno cierra los demás).
+- **Aviso del descanso (iPhone)**: siguiente serie y peso, Sensible al tiempo, "+15 s" en la pantalla bloqueada.
+
 ### Historial = diario InstaGym (desde Inicio; Fase 15)
 - Cada sesión es un **post** (estilo X, monocromo): fecha localizada
   ("dom 15 nov") + "Eliminar"; "N series · N min"; **fotos** (4:3,

@@ -8,7 +8,7 @@
  *  - Ajustes: idioma y "Tus datos" (exportar / borrar).
  * Todo es opcional: si no se rellena, la pantalla no fuerza nada.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Linking, Switch } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Session } from '../store';
@@ -20,9 +20,10 @@ import { useTheme } from '../theme-context';
 import { useScale, fs } from '../scale';
 import { fmtDay } from './SessionScreen';
 import { PickerSheet, fmtNum } from '../components/PickerSheet';
-import LangSwitcher from '../components/LangSwitcher';
+import { NAV_SPACE, useNavScroll, useScrollTopRef } from '../lib/navScroll';
+import { hrAvailable } from '../lib/heartRate';
+import { startHr, stopHr, hrConnected } from '../lib/hrStore';
 import { DataSection } from '../components/DataSection';
-import { THEMES, type ThemeId } from '../theme';
 import type { Lang } from '../i18n';
 import { Image } from 'react-native';
 import { canPickPhoto, pickPhoto } from '../lib/pickPhoto';
@@ -31,7 +32,8 @@ import { PHOTO_COUNT } from '../exercisePhotos';
 import { CC_BY_SA_3, DRAWINGS_CREDITS } from '../lib/attribution';
 
 import { Chevron } from '../components/Chevron';
-import { loadExercises } from '../data';
+import { loadExercises, type Exercise } from '../data';
+import { ImportWebSheet } from '../components/ImportWebSheet';
 
 /** Autores de los ejercicios (campo "credit" de wger), una sola vez. */
 const CREDIT_AUTHORS = [
@@ -44,7 +46,6 @@ const CREDIT_AUTHORS = [
 ].sort((a, b) => a.localeCompare(b));
 
 /** Temas a la vista; el resto, en "Más temas". */
-const BASIC_THEMES: ThemeId[] = ['night', 'day'];
 
 /** Máximo nº de barras de tendencia (los últimos registros). */
 const TREND_MAX = 8;
@@ -62,9 +63,8 @@ export default function ProfileScreen({
   onClearAll,
   onDataChanged,
   onProfileChanged,
-  themeId,
-  onPickTheme,
   health,
+  onImported,
 }: {
   sessions: Session[]; // recientes primero
   onHeightLogged: () => void;
@@ -77,13 +77,16 @@ export default function ProfileScreen({
   onDataChanged: () => void;
   onProfileChanged?: (p: Profile) => void;
   /** Tema visual: Noche o Día (los demás temas salieron en la Fase 11i). */
-  themeId: ThemeId;
-  onPickTheme: (id: ThemeId) => void;
   /** R-196: guardar entrenos en Apple Salud / Health Connect (y leer pulso y calorías). */
   health?: { provider: 'apple' | 'android'; on: boolean; onToggle: (on: boolean) => Promise<boolean> };
+  /** R-207: entrenos de la web añadidos al historial (sin borrar nada). */
+  onImported?: (added: Session[]) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { p, SHADOW } = useTheme();
+  const navScroll = useNavScroll();
+  const topRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollTopRef(topRef);
   const scale = useScale();
   const lang = i18n.language as string;
 
@@ -102,35 +105,14 @@ export default function ProfileScreen({
   const [energyOpen, setEnergyOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const [healthMsg, setHealthMsg] = useState('');
-  const renderTheme = (id: ThemeId) => {
-    const th = THEMES[id];
-    const on = themeId === id;
-    return (
-      <Pressable
-        key={id}
-        accessibilityRole="radio"
-        accessibilityLabel={t(`theme_${id}`)}
-        accessibilityState={{ checked: on }}
-        onPress={() => onPickTheme(id)}
-        style={({ pressed }) => [styles.themeItem, { opacity: pressed ? 0.75 : 1 }]}
-      >
-        <View style={[styles.themeRing, { borderColor: on ? p.text : 'transparent' }]}>
-          <View style={[styles.themeSwatch, { borderColor: p.border }]}>
-            <View style={{ flex: 1, backgroundColor: th.bg }} />
-            <View style={{ flex: 1, backgroundColor: th.accent }} />
-          </View>
-        </View>
-        <Text style={[styles.themeName, { color: on ? p.text : p.secondary, fontWeight: on ? '700' : '500' }]} numberOfLines={1}>
-          {t(`theme_${id}`)}
-        </Text>
-      </Pressable>
-    );
-  };
-
+  const [importing, setImporting] = useState(false);
+  const [allEx] = useState<Exercise[]>(() => loadExercises());
+  const [hrName, setHrName] = useState<string | null>(hrConnected() ? 'on' : null);
+  const [hrBusy, setHrBusy] = useState(false);
   // Foto de Inicio (opcional; sin foto, Inicio abre con "Hoy toca").
   const [homePhoto, setHomePhoto] = useState<string | null>(null);
   const changeHomePhoto = async () => {
-    const uri = await pickPhoto();
+    const uri = await pickPhoto({ dataUrl: true });
     if (!uri) return;
     setHomePhoto(uri);
     await saveHomePhoto(uri);
@@ -204,7 +186,8 @@ export default function ProfileScreen({
   const year = new Date().getFullYear();
 
   return (
-    <ScrollView contentContainerStyle={[styles.body, { backgroundColor: 'transparent' }]}>
+    <>
+    <ScrollView ref={topRef} contentContainerStyle={[styles.body, { backgroundColor: 'transparent', paddingBottom: NAV_SPACE }]} onScroll={navScroll} scrollEventThrottle={16}>
       <Text style={[styles.title, { fontSize: fs(scale, 34), color: p.text }]} numberOfLines={1} accessibilityRole="header">
         {t('profile_title')}
       </Text>
@@ -327,10 +310,47 @@ export default function ProfileScreen({
             />
           </View>
           {healthMsg ? <Text style={[styles.flagSub, { color: p.text }]}>{healthMsg}</Text> : null}
+          {/* R-201: pulsómetro Bluetooth estándar (cinta de pecho / banda compatible). */}
+          {hrAvailable ? (
+            <View style={[styles.healthRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border, paddingTop: 12, marginTop: 4 }]}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={[styles.flagTitle, { color: p.text }]}>{t('hr_title')}</Text>
+                <Text style={[styles.flagSub, { color: p.secondary }]}>{hrName ? t('hr_on', { name: hrName === 'on' ? '' : hrName }).trim() : t('hr_sub')}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                disabled={hrBusy}
+                onPress={() => {
+                  if (hrName) { void stopHr(); setHrName(null); return; }
+                  setHrBusy(true);
+                  void startHr().then((n) => { setHrName(n); if (!n) setHealthMsg(t('hr_none')); }).finally(() => setHrBusy(false));
+                }}
+                style={({ pressed }) => [styles.photoBtn, { borderColor: p.border, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <Text style={[styles.photoBtnText, { color: p.text }]}>{t(hrName ? 'hr_disconnect' : hrBusy ? 'hr_searching' : 'hr_connect')}</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
-      {/* ---- 4. Ajustes: idioma + tus datos, una sola tarjeta ---- */}
+      {/* ---- 3c. Entrenos de la web (R-207): aquí, no en Historial; una tarjeta clara. ---- */}
+      {onImported ? (
+        <View style={[styles.card, card]}>
+          <Text style={[styles.cardLabel, { color: p.secondary }]}>{t('imp_card_label')}</Text>
+          <Text style={[styles.flagTitle, { color: p.text }]}>{t('imp_card_title')}</Text>
+          <Text style={[styles.flagSub, { color: p.secondary, marginTop: 4 }]}>{t('imp_card_sub')}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setImporting(true)}
+            style={({ pressed }) => [styles.importBtn, { borderColor: p.border, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Text style={[styles.importBtnText, { color: p.text }]}>{t('imp_title')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* ---- 4. Tus datos (el idioma vive en Inicio, arriba a la derecha, como en la web) ---- */}
       <DataSection
         t={t}
         onBackup={onBackup}
@@ -347,10 +367,7 @@ export default function ProfileScreen({
           void store.heightHistory().then(setHeights);
           void loadHomePhoto().then(setHomePhoto);
         }}
-      >
-        <Text style={[styles.cardLabel, { color: p.secondary, marginBottom: 2 }]}>{t('profile_language')}</Text>
-        <LangSwitcher lng={lng} onPick={onPickLang} full />
-      </DataSection>
+      />
 
       {/* ---- Licencias y créditos (una vez, al pie; no en cada ejercicio) ---- */}
       <Pressable
@@ -414,11 +431,14 @@ export default function ProfileScreen({
                 : { min: 1920, max: year - 14, step: 1 }
           }
           labelCustom={t('other_value')}
+          labelWheel={t('picker_wheel')}
           onSelect={() => undefined}
           onConfirm={confirmPick}
         />
       ) : null}
     </ScrollView>
+    {importing && onImported ? <ImportWebSheet exercises={allEx} onImported={onImported} onClose={() => setImporting(false)} /> : null}
+    </>
   );
 }
 
@@ -540,6 +560,8 @@ function TrendCard({
 
 const styles = StyleSheet.create({
   healthRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  importBtn: { marginTop: 14, minHeight: 50, borderRadius: 25, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  importBtnText: { fontSize: 16, fontWeight: '700' },
   body: {
     padding: 20,
     paddingBottom: 32,
@@ -725,21 +747,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  themeRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-    gap: 32,
-  },
-  themeItem: {
-    alignItems: 'center',
-    gap: 6,
-    minWidth: 56,
-  },
-  themeRing: {
-    padding: 3,
-    borderRadius: 30,
-    borderWidth: 2,
-  },
   themeSwatch: {
     width: 44,
     height: 44,
@@ -748,9 +755,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderWidth: StyleSheet.hairlineWidth,
     transform: [{ rotate: '45deg' }],
-  },
-  themeName: {
-    fontSize: 12,
   },
   natBtn: {
     flexDirection: 'row',

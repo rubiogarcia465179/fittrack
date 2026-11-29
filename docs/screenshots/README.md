@@ -6,10 +6,10 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 
 | # | Pantalla | Qué muestra |
 |---|----------|-------------|
-| 01 | Inicio | Exactamente la web (cabecera e idiomas, preguntas, "Crear entreno"); lo que toca hoy, ya marcado. 3 pestañas: Inicio · Progreso · Perfil |
-| 02 | Inicio · preguntas | Duración, material, Cansadísimo; sin pregunta de banca ni créditos (Inicio = solo crear el entreno) |
+| 01 | Inicio | Exactamente la web; barra flotante translúcida (desenfoque, bordes redondos) con iconos propios: Entrenar · Progreso · Perfil (R-200) |
+| 02 | Inicio · al bajar | La barra se encoge a una píldora con la pestaña actual; al subir vuelve a crecer |
 | 03 | Progreso | Pestaña nueva (R-197): calendario + Historial (importar/eliminar), Ejercicios, Establecer marcas |
-| 04 | Entreno creado | Igual que la web; pesos del historial |
+| 04 | Entreno creado | Igual que la web; "Empezar entreno" fijo encima de la barra (siempre visible) |
 | 05 | Entreno · empezar | Consejo de pesos, Otro entreno, "Empezar entreno" |
 | 06 | Otro bloque + Cansadísimo | Piernas y core, rampa ligera |
 | 07 | Sesión (web) | Una serie: dibujo, ¿Cómo se hace? · Cambiar, reps y kg, línea de carga, "Serie hecha" |
@@ -17,21 +17,36 @@ Chrome headless con viewport de iPhone 16. Datos de ejemplo locales, sin red.
 | 09 | Cambiar | Hoja "Cambiar ejercicio" de la web |
 | 10 | Descanso | Cuenta atrás a pantalla completa, +15 s / Saltar, consejo |
 | 11 | Terminar | ¿Terminar el entreno? Seguir / Terminar |
-| 12 | Bien hecho | Resumen de la web + "Guardado en tu historial" |
+| 12 | Bien hecho | Resumen de la web; debajo de las cifras: Añadir foto, comentario y "Guardar entreno" (el botón que cierra y guarda, R-206) |
+| 12b | Guardar entreno | Comentario escrito (Intro = listo, cierra el teclado) antes de guardar |
 | 13 | Progreso tras terminar | Hoy marcado en el calendario |
 | 14 | Sesión reanudada | Al reabrir la app, la sesión sigue donde estaba |
-| 15 | Historial | "Importar de la web" arriba; tarjetas como la web (borde, radio 20, sin sombra); "Eliminar" en píldora |
-| 16 | Importar | Pegar la conversación de WhatsApp (o el JSON) |
-| 17 | Importado | "1 entreno importado"; nada se borra, repetidos se saltan |
+| 15 | Historial | Tarjetas como la web con objetivos del día; comentarios justo debajo de la foto; "Eliminar" en píldora (importar está en Perfil) |
+| 16 | Perfil · Importar | "Importar entrenos de la web" en Perfil: 3 pasos numerados y el texto pegado (R-207) |
+| 17 | Perfil · Importado | "1 entreno importado"; nada se borra, repetidos se saltan |
 | 18 | Eliminar | Confirmación Cancelar / Eliminar |
 | 19 | Un día | Desde el calendario: solo ese día + "Ver todas" |
 | 20 | Test de marcas | Misma pantalla de sesión; calentamiento + serie de test con peso |
 | 21 | Test · descanso | Descanso de 2 min |
-| 22 | Primer arranque | Sin historial: la pantalla de la web sin calendario |
+| 15b | Historial abierto | Acordeón (R-223): el resumen se abre con fotos, comentarios y series; abrir otro cierra este |
+| 30 | Estiramientos · elegir | Puerta "Estirar" (R-224) → solo la duración (5–20 min) (R-210) |
+| 31 | Estiramientos · lista | 10 estiramientos, tiempo por lado, sin material |
+| 32 | Estiramientos · prepárate | 5 s para colocarse |
+| 33 | Estiramientos · mantener | Cuenta atrás grande, "Lado 1 de 2", pasos, Pausa/Saltar, Ver cómo se hace ("Siguiente: …" en los últimos 5 s) |
+| 34 | Inicio · Libre | Puerta "Libre" (R-224) con el tick "Sin material" (R-226): material y objetivo; eliges cada ejercicio sobre la marcha |
+| 35 | Libre · primer paso | "Elegir ejercicio" (sin contador hasta la primera serie) |
+| 36 | Libre · elegir en casa | Con "Sin material": solo peso corporal, sin barras ni discos (R-226) |
+| 37 | Libre · serie en casa | Flexiones diamante (sin dibujo: la caja es ▶ "Ver vídeo", R-228) |
+| 38 | Cómo se hace · vídeo | Pasos de FitTrack + "Ver vídeo" (YouTube comprobado) |
+| 39 | Plan sin material | "Con plan" + "Sin material" → solo peso corporal |
+| 38b | Vídeo en la caja | Al tocar ▶, el vídeo se ve en la propia sesión (nunca se reproduce solo) |
+| 40 | Aguante · listo | Plancha: "30 s" y "Empezar · 30 s" (R-228) |
+| 41 | Aguante · cuenta atrás | Cuenta atrás grande; "Hecho" guarda lo aguantado (solo esa serie) |
+| 22 | Primer arranque | La pantalla de la web; Progreso dice "Tu primer entreno aparecerá aquí" |
 | 23 | Primer entreno | "Aún no hay historial: empieza ligero…" |
 | 24 | Perfil | Sin cambios |
 | 25 | Ejercicios | Biblioteca desde Inicio |
-| 26 | Perfil · más | Datos físicos, idioma y copia; sin temas (colores de la web). La tarjeta "Salud" solo aparece en iPhone/Android |
+| 26 | Perfil · más | Datos físicos, "Entrenos de la web" (importar) y copia; sin temas (colores de la web). La tarjeta "Salud" solo aparece en iPhone/Android |
 | 27 | Inicio NL | Neerlandés |
 | 28 | Rueda | Registrar peso: filas con giro 3D, escala y opacidad (hilo nativo), unidad fija, valor en el botón blanco (R-193) |
 | 29 | Rueda · desplazada | Tres filas más: el botón sigue al valor centrado |

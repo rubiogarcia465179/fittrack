@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { stretchName } from '../lib/stretch';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   View,
   Text,
@@ -8,12 +9,17 @@ import {
   StyleSheet,
   TextInput,
   Dimensions,
+  LayoutAnimation,
+  Platform,
+  UIManager,
 } from 'react-native';
+import { Chevron } from '../components/Chevron';
 import { store, type SessionComment } from '../store';
 import { pickPhoto } from '../lib/pickPhoto';
 import { savePhoto, loadPhotos, deletePhotos } from '../lib/sessionPhotos';
 import { exName } from '../lib/names';
 import { useTranslation } from 'react-i18next';
+import { isHold } from '../lib/workout';
 import type { Exercise } from '../data';
 import type { Session } from '../store';
 import { sessionVolume, sessionSets, sortByDate } from '../lib/gym';
@@ -24,7 +30,7 @@ import { EmptyMarkGlyph } from '../components/TabIcon';
 import { plural } from '../lib/plural';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ExerciseGlyph, fmtDate } from './SessionScreen';
-import { ImportWebSheet } from '../components/ImportWebSheet';
+import { NAV_SPACE, useNavScroll, useScrollTopRef } from '../lib/navScroll';
 
 /** Series iguales seguidas → una línea: "4 × 8 · 50 kg". */
 type SetLite = { reps: number; weight_kg: number; duration_min?: number; distance_km?: number; intensity?: string };
@@ -46,7 +52,6 @@ export default function HistoryScreen({
   onUpdated,
   onOpenExercise,
   onStartSession,
-  onImported,
   focusDate,
   onClearFocus,
 }: {
@@ -57,17 +62,28 @@ export default function HistoryScreen({
   onUpdated?: (s: Session) => void;
   onOpenExercise: (id: string) => void;
   onStartSession: () => void;
-  /** R-190: entrenos de la web añadidos (sin borrar nada). */
-  onImported?: (added: Session[]) => void;
   /** Abierto desde un día del calendario: solo las sesiones de ese día. */
   focusDate?: string | null;
   onClearFocus?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { p } = useTheme();
+  const navScroll = useNavScroll();
+  const topRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollTopRef(topRef);
   const scale = useScale();
   // Sesión pendiente de borrado (diálogo propio: Alert no funciona en web).
   const [toDelete, setToDelete] = useState<Session | null>(null);
+  // R-223: acordeón: cada entreno es un resumen; abrir uno cierra el que estuviera abierto (con animación).
+  // Desde un día del calendario, el (único) entreno de ese día viene abierto.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const toggle = (id: string) => {
+    if (Platform.OS !== 'web') {
+      if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
+      LayoutAnimation.configureNext(LayoutAnimation.create(240, 'easeInEaseOut', 'opacity'));
+    }
+    setOpenId((cur) => (cur === id ? null : id));
+  };
   const all = sortByDate(sessions);
   const list = focusDate ? all.filter((s) => s.date === focusDate) : all;
   const lang = i18n.language as string;
@@ -76,7 +92,6 @@ export default function HistoryScreen({
     exName(e, lang);
 
   const confirmDelete = (s: Session) => setToDelete(s);
-  const [importing, setImporting] = useState(false);
 
   // ---- Fase 15 (InstaGym): fotos y comentarios de cada sesión ----
   const [photos, setPhotos] = useState<Record<string, string>>({});
@@ -125,10 +140,11 @@ export default function HistoryScreen({
 
   return (
     <>
-      <ScrollView contentContainerStyle={[styles.body, { backgroundColor: p.bg }]}>
+      <ScrollView ref={topRef} contentContainerStyle={[styles.body, { backgroundColor: p.bg, paddingBottom: NAV_SPACE }]} onScroll={navScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets>
       {/* Filtrado por un día: la fecha ya está en la tarjeta; "Ver todas" junto al título. */}
-      <View style={focusDate ? styles.focusRow : undefined}>
-      <Text style={[styles.title, { fontSize: fs(scale, 32), color: p.text }, focusDate ? { flex: 1, marginBottom: 0 } : null]} numberOfLines={1}>
+      {/* Título + "Ver todas" (un día). Importar de la web está en Perfil (R-207). */}
+      <View style={styles.focusRow}>
+      <Text style={[styles.title, { fontSize: fs(scale, 32), color: p.text, flex: 1, marginBottom: 0 }]} numberOfLines={1}>
         {t('hist_title')}
       </Text>
       {focusDate ? (
@@ -142,16 +158,6 @@ export default function HistoryScreen({
           </Pressable>
       ) : null}
       </View>
-      {/* R-190: traer los entrenos hechos con la web (se añaden; no se borra nada). */}
-      {!focusDate && onImported ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setImporting(true)}
-          style={({ pressed }) => [styles.importBtn, { borderColor: p.border, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={[styles.importText, { color: p.text }]}>{t('imp_button')}</Text>
-        </Pressable>
-      ) : null}
 
       {list.length === 0 ? (
         <View style={[styles.emptyCard, { backgroundColor: p.card, borderColor: p.border }]}>
@@ -175,9 +181,9 @@ export default function HistoryScreen({
             <View style={styles.cardHeader}>
               <View style={styles.dateWrap}>
                 <Text style={[styles.cardDate, { color: p.text }]}>{fmtDate(s.date, i18n.language)}</Text>
-                {s.type === 'benchmark' ? (
+                {s.type === 'benchmark' || s.type === 'stretch' ? (
                   <View style={[styles.typeBadge, { backgroundColor: p.accent }]}>
-                    <Text style={[styles.typeBadgeText, { color: p.onAccent }]}>{t('bench_badge')}</Text>
+                    <Text style={[styles.typeBadgeText, { color: p.onAccent }]}>{t(s.type === 'stretch' ? 'str_focus' : 'bench_badge')}</Text>
                   </View>
                 ) : null}
               </View>
@@ -196,7 +202,7 @@ export default function HistoryScreen({
                 {/* Sin "N ejercicios": la lista de debajo ya los muestra (R-120). */}
                 {/* Mismo orden que "Bien hecho": tiempo · series. */}
                 {s.duration_min ? `${s.duration_min} min · ` : ''}
-                {plural(sessionSets(s), t, 'hist_set', 'hist_sets_total')}
+                {s.type === 'stretch' ? t('str_count', { count: s.exercises.length }) : plural(sessionSets(s), t, 'hist_set', 'hist_sets_total')}
               </Text>
             </View>
             {/* R-196: lo que querías ese día y lo que midió el reloj (si lo hubo). */}
@@ -211,6 +217,28 @@ export default function HistoryScreen({
                 ].filter(Boolean).join(' · ')}
               </Text>
             ) : null}
+            {/* R-223: el resumen se toca para abrir o cerrar el detalle. */}
+            {(() => {
+              const isOpen = openId === s.id || (!!focusDate && list.length === 1);
+              const names = s.exercises.map((ex) => nameOf(byId.get(ex.exercise_id)) || stretchName(ex.exercise_id, lang) || ex.exercise_id);
+              const summary = names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isOpen }}
+                  accessibilityLabel={isOpen ? t('hist_less') : `${summary}. ${t('hist_more')}`}
+                  onPress={() => toggle(s.id)}
+                  style={({ pressed }) => [styles.toggle, { borderTopColor: p.cardBorder, opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Text style={[styles.toggleText, { color: isOpen ? p.secondary : p.text }]} numberOfLines={2}>
+                    {isOpen ? t('hist_less') : summary}
+                  </Text>
+                  <Chevron color={p.secondary} dir={isOpen ? 'up' : 'down'} />
+                </Pressable>
+              );
+            })()}
+            {openId === s.id || (!!focusDate && list.length === 1) ? (
+            <>
             {/* Fotos de la sesión (deslizables), como un post. */}
             {(s.photos || []).some((id) => photos[id]) ? (
               <View style={styles.photoWrap}>
@@ -241,46 +269,7 @@ export default function HistoryScreen({
                 ) : null}
               </View>
             ) : null}
-            {s.exercises.map((ex) => {
-              const e = byId.get(ex.exercise_id);
-              return (
-                <Pressable
-                  key={ex.exercise_id}
-                  style={({ pressed }) => [styles.exRow, { borderTopColor: p.cardBorder, opacity: pressed ? 0.75 : 1, transition: 'opacity 90ms ease' }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={nameOf(e)}
-                  onPress={() => e && onOpenExercise(e.id)}
-                >
-                  {e ? (
-                    <View style={[styles.exThumb, { borderWidth: StyleSheet.hairlineWidth, borderColor: p.border, alignItems: 'center', justifyContent: 'center' }]} accessibilityElementsHidden>
-                      <ExerciseGlyph id={e.id} label={e.muscle_group} size={18} color={p.text} />
-                    </View>
-                  ) : null}
-                  <Text style={[styles.exName, { color: p.text }]} numberOfLines={2}>
-                    {nameOf(e) || ex.exercise_id}
-                  </Text>
-                  <Text style={[styles.exSets, { color: p.dim }]}>
-                    {groupSets(ex.sets)
-                      .map(({ st, n }) =>
-                        st.duration_min
-                          ? `${st.duration_min} min${st.distance_km ? ` · ${st.distance_km} km` : ''}${st.intensity ? ` · ${t(`int_${st.intensity}`)}` : ''}`
-                          : `${n > 1 ? `${n} × ` : ''}${st.reps}${st.weight_kg > 0 ? ` · ${fmtKg(st.weight_kg)} kg` : ' reps'}`,
-                      )
-                      .join('\n')}
-                  </Text>
-                </Pressable>
-              );
-            })}
-            {s.energy || s.feeling ? (
-              <Text style={[styles.notes, { color: p.secondary }]}>
-                {[s.energy ? t('hist_energy', { n: s.energy }) : null, s.feeling ? t('hist_feeling', { n: s.feeling }) : null]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-            ) : null}
-            {s.notes ? <Text style={[styles.notes, { color: p.secondary }]}>{s.notes}</Text> : null}
-
-            {/* Comentarios propios (diario). */}
+            {/* Comentarios propios: justo debajo de la foto (como un post). */}
             {(s.comments || []).map((c) => (
               <Pressable
                 key={c.id}
@@ -301,6 +290,11 @@ export default function HistoryScreen({
                   placeholderTextColor={p.dim}
                   autoFocus
                   multiline
+                  // Intro = publicar y cerrar el teclado (sin saltos de línea).
+                  submitBehavior="blurAndSubmit"
+                  returnKeyType="send"
+                  onSubmitEditing={() => void postComment(s)}
+                  maxLength={500}
                   style={[styles.commentInput, { color: p.text, borderColor: p.border, backgroundColor: p.fieldBg }]}
                   accessibilityLabel={t('feed_comment')}
                 />
@@ -314,6 +308,49 @@ export default function HistoryScreen({
                 </Pressable>
               </View>
             ) : null}
+
+            {s.exercises.map((ex) => {
+              const e = byId.get(ex.exercise_id);
+              return (
+                <Pressable
+                  key={ex.exercise_id}
+                  style={({ pressed }) => [styles.exRow, { borderTopColor: p.cardBorder, opacity: pressed ? 0.75 : 1, transition: 'opacity 90ms ease' }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={nameOf(e)}
+                  onPress={() => e && onOpenExercise(e.id)}
+                >
+                  {e ? (
+                    <View style={[styles.exThumb, { borderWidth: StyleSheet.hairlineWidth, borderColor: p.border, alignItems: 'center', justifyContent: 'center' }]} accessibilityElementsHidden>
+                      <ExerciseGlyph id={e.id} label={e.muscle_group} size={18} color={p.text} />
+                    </View>
+                  ) : null}
+                  <Text style={[styles.exName, { color: p.text }]} numberOfLines={2}>
+                    {nameOf(e) || stretchName(ex.exercise_id, i18n.language) || ex.exercise_id}
+                  </Text>
+                  <Text style={[styles.exSets, { color: p.dim }]}>
+                    {groupSets(ex.sets)
+                      .map(({ st, n }) =>
+                        st.duration_min && s.type === 'stretch'
+                          ? `${Math.round(st.duration_min * 60)} s`
+                          : st.duration_min
+                          ? `${st.duration_min} min${st.distance_km ? ` · ${st.distance_km} km` : ''}${st.intensity ? ` · ${t(`int_${st.intensity}`)}` : ''}`
+                          : isHold(ex.exercise_id)
+                          ? `${n > 1 ? `${n} × ` : ''}${st.reps}\u00a0s${st.weight_kg > 0 ? ` · ${fmtKg(st.weight_kg)} kg` : ''}`
+                          : `${n > 1 ? `${n} × ` : ''}${st.reps}${st.weight_kg > 0 ? ` · ${fmtKg(st.weight_kg)} kg` : ' reps'}`,
+                      )
+                      .join('\n')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            {s.energy || s.feeling ? (
+              <Text style={[styles.notes, { color: p.secondary }]}>
+                {[s.energy ? t('hist_energy', { n: s.energy }) : null, s.feeling ? t('hist_feeling', { n: s.feeling }) : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            ) : null}
+            {s.notes ? <Text style={[styles.notes, { color: p.secondary }]}>{s.notes}</Text> : null}
 
             {/* Acciones del post: texto, sin rellenos (el único blanco es de otra pantalla). */}
             <View style={[styles.actions, { borderTopColor: p.cardBorder }]}>
@@ -336,6 +373,8 @@ export default function HistoryScreen({
                 </Pressable>
               ) : null}
             </View>
+            </>
+            ) : null}
           </View>
         ))
       )}
@@ -374,14 +413,13 @@ export default function HistoryScreen({
           onCancel={() => setToDelete(null)}
         />
       ) : null}
-      {importing && onImported ? (
-        <ImportWebSheet exercises={exercises} onImported={onImported} onClose={() => setImporting(false)} />
-      ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  toggleText: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '600' },
   importBtn: { minHeight: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 16, paddingHorizontal: 16 },
   importText: { fontSize: 15, fontWeight: '700' },
   focusRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },

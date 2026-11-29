@@ -166,6 +166,10 @@ const wTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/workout.ts'), 'utf8');
 const wOut = ts.transpileModule(wTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } });
 fs.writeFileSync(path.join(tmp, 'workout_app.mjs'), wOut.outputText.replace(/from '\.\/gym'/g, "from './gym_app.mjs'").replace(/from '\.\/plates'/g, "from './plates_app.mjs'"));
 const wlib = await import(path.join(tmp, 'workout_app.mjs'));
+// rest.ts (R-208): descanso que se adapta; lo usa webSession.ts.
+const restTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/rest.ts'), 'utf8');
+fs.writeFileSync(path.join(tmp, 'rest_app.mjs'), ts.transpileModule(restTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText.replace(/from '\.\/workout'/g, "from './workout_app.mjs'"));
+const restLib = await import(path.join(tmp, 'rest_app.mjs'));
 eq(wlib.isBodyweightExercise(byId.get('back_squat')), false, 'back_squat (wger "other") = con carga, no peso corporal');
 eq(wlib.isBodyweightExercise(byId.get('crunches')), true, 'crunches = peso corporal (el nombre manda)');
 eq(wlib.isBodyweightExercise(byId.get('crunches_with_cable')), false, 'crunches_with_cable = con carga (polea)');
@@ -326,7 +330,7 @@ eq(wlib.movementKey(byId.get('leg_curls_laying')) === wlib.movementKey(byId.get(
 {
   const sTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/webSession.ts'), 'utf8');
   const sOut = ts.transpileModule(sTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } });
-  fs.writeFileSync(path.join(tmp, 'ws_app.mjs'), sOut.outputText);
+  fs.writeFileSync(path.join(tmp, 'ws_app.mjs'), sOut.outputText.replace(/from '\.\/rest'/g, "from './rest_app.mjs'"));
   const ws = await import(path.join(tmp, 'ws_app.mjs'));
   const rows = [
     { exercise_id: 'a', sets: 2, reps: 10, rest_sec: 60, recommended_weight_kg: 40 },
@@ -406,6 +410,13 @@ eq(wlib.movementKey(byId.get('leg_curls_laying')) === wlib.movementKey(byId.get(
   const entry = { date: '2026-11-21', min: 52, extra: true, ex: [{ id: 'bench_press', sets: 3, reps: 10, kg: 42.5 }, { id: 'treadmill', sets: 1, reps: 0, kg: 0, min: 15 }] };
   const text = lg.toText(entry, (id) => names[id]);
   eq(text, 'FitTrack · 2026-11-21 · 52 min\n- Press de banca: 3 × 10 · 42.5 kg\n- Cinta de correr: 15 min\nExtra mile', 'toText: formato de WhatsApp');
+  {
+    // El calentamiento no se guarda en el historial de la web (igual que en la app).
+    const ws = { started: 0, finished: 600000, restUntil: null, ex: [{ id: 'bench_press', rest: 90, cardio: false, bodyweight: false, sets: [
+      { reps: 8, kg: 30, warm: true, done_at: 1 }, { reps: 4, kg: 45, warm: true, done_at: 2 }, { reps: 10, kg: 60, done_at: 3 }, { reps: 9, kg: 60, done_at: 4 }] }] };
+    const en = lg.entryFromSession(ws, '2026-11-28');
+    eq(en && en.ex[0] && [en.ex[0].sets, en.ex[0].reps, en.ex[0].kg], [2, 9, 60], 'historial web: 2 series de trabajo, sin las de calentamiento');
+  }
   const idOf = (n) => Object.keys(names).find((k) => names[k].toLowerCase() === n.toLowerCase()) || null;
   const chat = ['[21/11/26, 10:03:12] Carlos: ' + text.split('\n')[0], ...text.split('\n').slice(1), '[21/11/26, 10:05:00] Carlos: hola', '21/11/2026 11:00 - Carlos: ' + lg.toJson({ ...entry, date: '2026-11-20', extra: undefined }), '[22/11/26, 9:00] Carlos: FitTrack · 2026-11-22 · 30 min', '- Ejercicio raro: 3 × 8'].join('\n');
   const r = lg.parseLog(chat, idOf);
@@ -413,7 +424,7 @@ eq(wlib.movementKey(byId.get('leg_curls_laying')) === wlib.movementKey(byId.get(
   eq(lg.mergeLog(r.entries, r.entries).map((e) => e.date), ['2026-11-21', '2026-11-20'], 'mergeLog: sin duplicados, recientes primero');
   eq([lg.extraStreak([true, true, false, true]), lg.extraStreak([false, true])], [2, 0], 'racha Extra mile: seguidas desde la última');
   const sTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/webSession.ts'), 'utf8');
-  fs.writeFileSync(path.join(tmp, 'ws2_app.mjs'), ts.transpileModule(sTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText);
+  fs.writeFileSync(path.join(tmp, 'ws2_app.mjs'), ts.transpileModule(sTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText.replace(/from '\.\/rest'/g, "from './rest_app.mjs'"));
   const ws = await import(path.join(tmp, 'ws2_app.mjs'));
   const info = () => ({ cardio: false, bodyweight: false });
   let s = ws.startSession([{ exercise_id: 'a', sets: 2, reps: 10, rest_sec: 60, recommended_weight_kg: 40 }, { exercise_id: 'b', sets: 1, reps: 10, rest_sec: 60, recommended_weight_kg: 20 }], info, 15, 0);
@@ -477,7 +488,7 @@ eq(rec.BENCHMARK_TEST.every((id) => byId.has(id)), true, 'BENCHMARK_TEST: los 5 
 // progression.ts (Fase 11k): +2,5 kg solo si completaste todas las reps, ≤ 21 días.
 const pTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/progression.ts'), 'utf8');
 const pOut = ts.transpileModule(pTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } });
-fs.writeFileSync(path.join(tmp, 'progression_app.mjs'), pOut.outputText);
+fs.writeFileSync(path.join(tmp, 'progression_app.mjs'), pOut.outputText.replace(/from '\.\/gym'/g, "from './gym_app.mjs'"));
 const prog = await import(path.join(tmp, 'progression_app.mjs'));
 const P1 = { id: 'p1', date: '2026-03-01', exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 8, weight_kg: 50 }, { reps: 8, weight_kg: 50 }, { reps: 8, weight_kg: 50 }] }] };
 const P2 = { id: 'p2', date: '2026-03-01', exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 8, weight_kg: 50 }, { reps: 6, weight_kg: 50 }] }] };
@@ -488,6 +499,246 @@ eq(prog.progressionFor('bench_press', [P1], 10, '2026-03-05'), null, 'progressio
 {
   const D1 = { id: 'd1', date: '2026-03-01', exercises: [{ exercise_id: 'hammercurls', sets: [{ reps: 10, weight_kg: 12 }, { reps: 10, weight_kg: 12 }] }] };
   eq(prog.progressionFor('hammercurls', [D1], 10, '2026-03-05', (w) => pl.stepWeight('dumbbell', w, 1))?.to, 14, 'progresión con mancuernas: 12 → 14 kg (no 14,5) (R-171)');
+}
+
+// R-209: pesos desde el historial (varias sesiones, tendencia, pausas).
+{
+  const S = (date, sets, id = 'bench_press') => ({ id: date, date, exercises: [{ exercise_id: id, sets: sets.map(([reps, weight_kg]) => ({ reps, weight_kg })) }] });
+  const fns = { next: (w) => pl.stepWeight('barbell', w, 1), prev: (w) => pl.stepWeight('barbell', w, -1), snap: (w) => pl.snapWeight('barbell', w), fromOneRm: (e1, r) => wlib.weightFromOneRm(e1, r) };
+  const hw = (ss, reps, today) => prog.historyWeight('bench_press', ss, reps, today, fns);
+  eq(hw([S('2026-03-01', [[8, 50], [8, 50], [8, 50]])], 8, '2026-03-05').why, 'up', 'historial: todas las reps → sube');
+  eq(hw([S('2026-03-01', [[8, 50], [8, 50], [8, 50]])], 8, '2026-03-05').kg > 50, true, 'historial: sube al siguiente peso estándar');
+  eq(hw([S('2026-03-01', [[8, 50], [6, 50]])], 8, '2026-03-05'), { kg: 50, why: 'same', sessions: 1, last: 50 }, 'historial: reps falladas una vez → mismo peso');
+  const down = hw([S('2026-03-04', [[8, 50], [6, 50]]), S('2026-03-01', [[8, 50], [5, 50]])], 8, '2026-03-06');
+  eq([down.why, down.kg < 50], ['down', true], 'historial: falladas dos veces seguidas → baja (de verdad, un escalón real)');
+  const back = hw([S('2026-02-01', [[8, 60], [8, 60]])], 8, '2026-03-01');
+  eq([back.why, back.kg < 60], ['back', true], 'historial: más de 3 semanas sin hacerlo → vuelta suave (−10 %)');
+  eq(hw([S('2025-12-01', [[8, 60]])], 8, '2026-03-01'), null, 'historial: más de 8 semanas → sin propuesta (no se inventa)');
+  const reps = hw([S('2026-03-01', [[5, 80], [5, 80]]), S('2026-02-25', [[5, 77.5]])], 12, '2026-03-03');
+  eq([reps.why, reps.kg < 80, reps.sessions], ['reps', true, 2], 'historial: hoy otras reps (5 → 12) → desde tu 1RM de varias sesiones');
+  eq(prog.exerciseHistory('bench_press', [S('2026-03-01', [[10, 0]])], '2026-03-02'), [], 'historial: series sin carga no cuentan');
+}
+
+// R-208: descanso que se adapta (objetivo, carga, movimiento, energía, reps falladas, tiempo).
+{
+  const bench = { name_en: 'Bench Press', muscle_group: 'chest', equipment: 'barbell' };
+  const curl = { name_en: 'Biceps Curl', muscle_group: 'arms', equipment: 'dumbbell' };
+  const base = restLib.planRest(bench, { goals: ['build_muscle'], reps: 10, kg: 60, oneRm: 100 });
+  eq(base, { sec: 120, why: 'compound' }, 'descanso: press de banca para músculo = 105 + 15 = 2 min (multiarticular; 90–120 s, Schoenfeld 2016 / Singer 2024)');
+  eq(restLib.planRest(bench, { goals: ['build_muscle'], reps: 5, kg: 90, oneRm: 100 }), { sec: 165, why: 'heavy' }, 'descanso: serie pesada (≤ 5 reps) → +45 s');
+  eq(restLib.planRest(curl, { goals: ['build_muscle'], reps: 12, kg: 10 }).sec, 90, 'descanso: curl (aislado) → 1:30 (−15 s)');
+  eq(restLib.planRest(curl, { goals: ['build_muscle'], reps: 12, kg: 10, tired: true }).sec, 105, 'descanso: Cansadísimo → +15 s');
+  eq(restLib.planRest(bench, { goals: ['strength'], reps: 4, kg: 95, oneRm: 100 }).sec, 240, 'descanso: fuerza pesada = 180 + 45 + 15 = 4 min (NSCA: 2–5 min)');
+  eq(restLib.planRest(curl, { goals: ['endurance'], reps: 25, kg: 4 }).sec, 30, 'descanso: nunca por debajo de 30 s');
+  eq(restLib.liveRest(90, 'goal', { planned: 10, done: 7 }), { sec: 105, why: 'missed' }, 'descanso: menos reps de las previstas → +15 s');
+  eq(restLib.liveRest(90, 'goal', { planned: 10, done: 10, minutesLeft: 5, workLeftMin: 12 }).why, 'late', 'descanso: vas tarde → más corto');
+  eq(restLib.liveRest(60, 'heavy', { planned: 5, done: 5, minutesLeft: 1, workLeftMin: 30 }).sec, 45, 'descanso: vas tarde, pero una serie pesada no baja de 45 s');
+  const rows = [{ rest_sec: 120, rest_why: 'compound' }, { rest_sec: 90, rest_why: 'goal' }];
+  const fit = restLib.fitRests(rows, 10, (r) => r.reduce((a, x) => a + 3 * (40 + x.rest_sec) / 60, 0));
+  eq(fit.reduce((a, x) => a + 3 * (40 + x.rest_sec) / 60, 0) <= 10 || fit.every((x) => x.rest_sec === 30), true, 'descanso: el entreno se ajusta a tu tiempo acortando descansos (con suelo)');
+}
+
+// R-213: orden por puesto (mismo banco / mancuernas seguidos, sin repetir músculo por el puesto).
+{
+  const stTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/station.ts'), 'utf8');
+  fs.writeFileSync(path.join(tmp, 'station_app.mjs'), ts.transpileModule(stTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText);
+  const sta = await import(path.join(tmp, 'station_app.mjs'));
+  const E = (id, name_en, equipment, muscle_group) => ({ id, name_en, equipment, muscle_group });
+  eq([sta.stationOf(E('a', 'Dumbbell Bench Press', 'dumbbell', 'chest')), sta.stationOf(E('b', 'Incline Dumbbell Fly', 'dumbbell', 'chest')), sta.stationOf(E('c', 'Lateral Raises', 'dumbbell', 'shoulders')), sta.stationOf(E('d', 'Back Squat', 'barbell', 'legs')), sta.stationOf(E('e', 'Lat Pulldown', 'other', 'back'))], ['dumbbell_bench', 'dumbbell_bench', 'dumbbell_stand', 'barbell_rack', 'cable'], 'puestos: banco con mancuernas, mancuernas de pie, rack, polea');
+  const I = { dbp: ['dumbbell_bench', 'chest', true], fly: ['dumbbell_bench', 'chest', false], ohp: ['barbell_rack', 'shoulders', true], sdp: ['dumbbell_bench', 'shoulders', true], lat: ['dumbbell_stand', 'shoulders', false], kick: ['dumbbell_bench', 'arms', false], push: ['cable', 'arms', false] };
+  const info = (id) => ({ station: I[id][0], group: I[id][1], compound: I[id][2] });
+  const R = (...ids) => ids.map((exercise_id) => ({ exercise_id }));
+  const o1 = sta.orderByStation(R('dbp', 'fly', 'sdp', 'lat', 'kick', 'push'), info).map((r) => r.exercise_id);
+  eq(o1.slice(0, 2), ['dbp', 'sdp'], 'puesto: tras el press con mancuernas en banco, el press de hombro en el mismo banco (otro músculo, multiarticular)');
+  eq(o1.indexOf('fly') > o1.indexOf('sdp'), true, 'puesto: un aislado no se adelanta a un multiarticular pendiente');
+  eq(sta.stationMoves(sta.orderByStation(R('dbp', 'fly', 'sdp', 'lat', 'kick', 'push'), info), info) <= sta.stationMoves(R('dbp', 'fly', 'sdp', 'lat', 'kick', 'push'), info), true, 'puesto: nunca más cambios de puesto que el orden original');
+  const o2 = sta.orderByStation(R('dbp', 'fly', 'ohp'), info).map((r) => r.exercise_id);
+  eq(o2, ['dbp', 'fly', 'ohp'], 'puesto: sin otro músculo en el mismo puesto, el orden original');
+  let same3 = false;
+  for (let i = 2; i < o1.length; i++) if (info(o1[i]).group === info(o1[i - 1]).group && info(o1[i]).group === info(o1[i - 2]).group) same3 = true;
+  eq(same3, false, 'puesto: nunca el mismo músculo 3 veces seguidas');
+}
+
+// R-210: estiramientos (en casa, sin material).
+{
+  const sTs2 = fs.readFileSync(path.join(ROOT, 'app/src/lib/stretch.ts'), 'utf8');
+  fs.writeFileSync(path.join(tmp, 'stretch_app.mjs'), ts.transpileModule(sTs2, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText);
+  const str = await import(path.join(tmp, 'stretch_app.mjs'));
+  eq(str.STRETCHES.length >= 16 && str.STRETCHES.every((x) => ['en', 'es', 'nl', 'fr'].every((l) => x.name[l] && x.steps[0][l] && x.steps[1][l])), true, 'estiramientos: 16, nombre y 2 pasos en los 4 idiomas');
+  eq(new Set(str.STRETCHES.map((x) => x.id)).size, str.STRETCHES.length, 'estiramientos: ids únicos');
+  for (const m of [5, 10, 15, 20]) {
+    const plan = str.planStretches(m);
+    ok(plan.length >= 3 && str.planSeconds(plan) <= m * 60, `estiramientos ${m} min: ${plan.length} estiramientos caben (${str.planSeconds(plan)} s)`);
+  }
+  eq(str.planStretches(20)[0].hold, 45, 'estiramientos 20 min: 45 s por lado');
+  const legsFirst = str.planStretches(5, ['legs']);
+  eq(legsFirst.filter((r) => str.STRETCH_BY_ID.get(r.id).group === 'legs').length >= 3, true, 'estiramientos: lo entrenado hace poco (piernas) entra primero');
+  const poses = legsFirst.map((r) => str.STRETCH_BY_ID.get(r.id).pose);
+  eq(poses.join(',') === [...poses].sort((a, b) => (a === 'stand' ? 0 : 1) - (b === 'stand' ? 0 : 1)).join(','), true, 'estiramientos: de pie primero, luego suelo (sin subir y bajar)');
+  // La sesión: prepárate 5 s → mantener → cambiar de lado → siguiente → fin.
+  const rows = [{ id: 'quad_standing', hold: 3, sides: 2 }, { id: 'child_pose', hold: 2, sides: 1 }];
+  let st = str.startStretch(rows, 0);
+  const cues = [];
+  for (let i = 0; i < 40 && !st.finished; i++) { const r = str.tickStretch(st); st = r.s; if (r.cue) cues.push(r.cue); }
+  eq(cues, ['go', 'switch', 'next', 'go', 'done'], 'estiramientos: prepárate → mantener → cambia de lado → siguiente → fin');
+  eq([st.done, st.held], [['quad_standing', 'child_pose'], 8], 'estiramientos: hechos y segundos mantenidos');
+  eq(str.stretchLog(st)[0], { exercise_id: 'stretch:quad_standing', sets: [{ reps: 0, weight_kg: 0, duration_min: 0.1 }] }, 'estiramientos: al historial como "stretch:<id>" en minutos');
+  const paused = str.togglePause(str.startStretch(rows, 0));
+  eq(str.tickStretch(paused).s.left, paused.left, 'estiramientos: en pausa no corre el tiempo');
+  eq(str.nextStretch(str.startStretch(rows, 0)).s.done, [], 'estiramientos: Saltar no cuenta como hecho');
+  eq(str.stretchName('stretch:cobra', 'es'), 'Cobra', 'estiramientos: nombre en el historial');
+}
+
+// R-211: progreso por músculo.
+{
+  const mTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/muscles.ts'), 'utf8');
+  fs.writeFileSync(path.join(tmp, 'muscles_app.mjs'), ts.transpileModule(mTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText.replace(/from '\.\/gym'/g, "from './gym_app.mjs'"));
+  const mus = await import(path.join(tmp, 'muscles_app.mjs'));
+  const G = { bench_press: 'chest', back_squat: 'legs', crunches: 'core' };
+  const S = (date, id, sets, type) => ({ id: date + id, date, type, exercises: [{ exercise_id: id, sets: sets.map(([reps, weight_kg]) => ({ reps, weight_kg })) }] });
+  const rows = mus.muscleProgress([
+    S('2026-03-28', 'bench_press', [[8, 66], [8, 66]]),
+    S('2026-02-20', 'bench_press', [[8, 60]]),
+    S('2026-03-25', 'back_squat', [[5, 100], [5, 100], [5, 100]]),
+    S('2026-03-10', 'crunches', [[20, 0]]),
+    S('2026-03-29', 'bench_press', [[0, 0]], 'stretch'),
+  ], (id) => G[id], '2026-03-30');
+  const chest = rows.find((r) => r.muscle === 'chest');
+  eq([Math.round(chest.change * 100), chest.weekSets, chest.lastDays], [10, 2, 2], 'músculos: pecho +10 % vs hace 4 semanas, 2 series esta semana, hace 2 días');
+  const legs = rows.find((r) => r.muscle === 'legs');
+  eq([legs.change, legs.weekSets], [null, 3], 'músculos: sin datos de hace 4 semanas → sin porcentaje (no se inventa)');
+  eq(rows.find((r) => r.muscle === 'core').lastDays, 20, 'músculos: core sin entrenar desde hace 20 días (aviso)');
+  eq(rows.find((r) => r.muscle === 'back').lastDays, null, 'músculos: espalda nunca entrenada');
+  eq([mus.fmtChange(0.104, 'es'), mus.fmtChange(-0.03, 'en'), mus.fmtChange(0.004, 'es')], ['+10\u00a0%', '−3%', '='], 'músculos: formato del cambio');
+}
+
+// R-214: calentamiento automático.
+{
+  const sTs3 = fs.readFileSync(path.join(ROOT, 'app/src/lib/webSession.ts'), 'utf8');
+  fs.writeFileSync(path.join(tmp, 'ws3_app.mjs'), ts.transpileModule(sTs3, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText.replace(/from '\.\/rest'/g, "from './rest_app.mjs'"));
+  const w3 = await import(path.join(tmp, 'ws3_app.mjs'));
+  const rows = [
+    { exercise_id: 'plank', sets: 3, reps: 30, rest_sec: 45, recommended_weight_kg: 0 },
+    { exercise_id: 'bench_press', sets: 3, reps: 8, rest_sec: 120, recommended_weight_kg: 60 },
+  ];
+  let s = w3.addWarmup(w3.startSession(rows, (id) => ({ cardio: false, bodyweight: id === 'plank' }), 10, 0), (id, kg) => pl.snapWeight('barbell', kg));
+  const b = s.ex[1];
+  eq(b.sets.slice(0, 2).map((x) => [x.reps, x.kg, !!x.warm]), [[8, 30, true], [4, 45, true]], 'calentamiento: primer ejercicio con carga, 8 × 50 % y 4 × 75 % (pesos reales)');
+  eq(s.ex[0].sets.some((x) => x.warm), false, 'calentamiento: no en ejercicios sin carga');
+  {
+    // Con el primer ejercicio, nunca después: si el primero con peso es ligero (< 10 kg), no hay calentamiento.
+    const light = [
+      { exercise_id: 'lateral_raise', sets: 3, reps: 12, rest_sec: 60, recommended_weight_kg: 6 },
+      { exercise_id: 'bench_press', sets: 3, reps: 8, rest_sec: 120, recommended_weight_kg: 60 },
+    ];
+    const s2 = w3.addWarmup(w3.startSession(light, () => ({ cardio: false, bodyweight: false }), 10, 0), (id, kg) => pl.snapWeight('barbell', kg));
+    eq(s2.ex.some((e) => e.sets.some((x) => x.warm)), false, 'calentamiento: va con el primer ejercicio con peso, nunca con uno posterior (< 20 kg: sin calentamiento)');
+    eq([w3.workTotal(s), w3.totalSets(s)], [6, 8], 'calentamiento: el contador de series no cuenta el calentamiento');
+    eq([w3.warmupFor(15, (kg) => kg).length, w3.warmupFor(20, (kg) => Math.round(kg / 2.5) * 2.5).length], [0, 2], 'calentamiento: 15 kg no lo necesita; desde 20 kg, dos series ligeras');
+  }
+  {
+    // Aguantes (Jobs 2026-11-28): segundos, no repeticiones; los que se mueven no cuentan.
+    eq([wlib.isHold('plank'), wlib.isHold('wall_squat'), wlib.isHold('plank_shoulder_taps'), wlib.isHold('push_ups')], [true, true, false, false], 'aguante: plancha y sentadilla en pared sí; toques de hombro y flexiones no');
+    eq([wlib.holdSeconds(['build_muscle']), wlib.holdSeconds(['endurance', 'abs'])], [30, 45], 'aguante: 30 s; 45 s con resistencia');
+    const hx = w3.exerciseFromRow({ exercise_id: 'plank', sets: 3, reps: 30, rest_sec: 45, recommended_weight_kg: 0 }, () => ({ cardio: false, bodyweight: true, hold: true }), 10);
+    eq([hx.hold, hx.sets.length, hx.sets[0].reps], [true, 3, 30], 'aguante: la sesión lo sabe (reps = segundos)');
+    {
+      // Parar antes: solo esa serie guarda lo aguantado; las siguientes siguen con 30 s.
+      let hz = w3.startSession([{ exercise_id: 'plank', sets: 3, reps: 30, rest_sec: 45, recommended_weight_kg: 0 }], () => ({ cardio: false, bodyweight: true, hold: true }), 10, 0);
+      hz = w3.completeSet(w3.holdHeld(hz, 20), 1000);
+      eq(hz.ex[0].sets.map((x) => x.reps), [20, 30, 30], 'aguante: parar a los 20 s no cambia las series siguientes');
+    }
+    // Un aguante con peso (mancuerna) no lleva calentamiento: va con el primer ejercicio con peso que se mueve.
+    const hs = w3.addWarmup(w3.startSession([
+      { exercise_id: 'axe_hold', sets: 3, reps: 30, rest_sec: 60, recommended_weight_kg: 12 },
+      { exercise_id: 'bench_press', sets: 3, reps: 8, rest_sec: 120, recommended_weight_kg: 60 },
+    ], (id) => ({ cardio: false, bodyweight: false, hold: id === 'axe_hold' }), 10, 0), (id, kg) => pl.snapWeight('barbell', kg));
+    eq([hs.ex[0].sets.some((x) => x.warm), hs.ex[1].sets.filter((x) => x.warm).length], [false, 2], 'aguante: sin calentamiento; va con el press');
+    // Entreno libre: el calentamiento entra con el primer ejercicio con peso que eliges, nunca más tarde.
+    const info = (id) => ({ cardio: false, bodyweight: id === 'push_ups', hold: false });
+    const row = (id, kg) => w3.exerciseFromRow({ exercise_id: id, sets: 1, reps: 10, rest_sec: 60, recommended_weight_kg: kg }, info, 10);
+    const snap = (id, kg) => pl.snapWeight('barbell', kg);
+    let f = w3.addWarmup(w3.addFree(w3.startFree(0), row('push_ups', 0)), snap);
+    eq(f.ex[0].sets.some((x) => x.warm), false, 'libre: flexiones primero → sin calentamiento');
+    f = w3.addWarmup(w3.addFree(f, row('bench_press', 60)), snap);
+    eq(f.ex[1].sets.filter((x) => x.warm).length, 2, 'libre: el press (primero con peso) trae su calentamiento');
+    f = w3.addWarmup(w3.addFree(f, row('back_squat', 80)), snap);
+    eq(f.ex[2].sets.some((x) => x.warm), false, 'libre: el tercero ya no');
+    let g = w3.addWarmup(w3.addFree(w3.startFree(0), row('bench_press', 15)), snap);
+    g = w3.completeSet(g, 1000);
+    g = w3.addWarmup(w3.addFree(w3.skipRest(g), row('back_squat', 80)), snap);
+    eq(g.ex.some((e) => e.sets.some((x) => x.warm)), false, 'libre: si el primero con peso era ligero, no aparece después');
+  }
+  {
+    // R-226: "Sin material" = solo peso corporal, nada de barras, paralelas, discos ni máquinas.
+    const home = ALL.exercises.filter((e) => wlib.plannerAllows(e, 'bodyweight') && wlib.fitsMode(e, 'bodyweight'));
+    ok(home.length >= 40, 'sin material: ' + home.length + ' ejercicios posibles (≥ 40)');
+    eq(home.filter((e) => ['barbell', 'dumbbell', 'machine', 'cable'].includes(e.equipment)).map((e) => e.id), [], 'sin material: ningún ejercicio con barra, mancuerna, máquina o polea');
+    eq(home.filter((e) => /pull-?up|chin|dips?\b|hanging|ring/i.test(e.name_en) && !/chair dip/i.test(e.name_en)).map((e) => e.id), [], 'sin material: sin dominadas, paralelas ni anillas (fondos en silla sí)');
+    ok(home.some((e) => e.id === 'chair_dips'), 'sin material: fondos en silla incluidos');
+    for (const g of ['chest', 'back', 'legs', 'shoulders', 'arms', 'core']) ok(home.some((e) => e.muscle_group === g), 'sin material: hay algo para ' + g);
+    eq([wlib.plannerAllows(byId.get('bench_press'), 'full_gym'), wlib.plannerAllows(byId.get('pull_ups'), 'full_gym'), wlib.plannerAllows(byId.get('pull_ups'), 'bodyweight')], [true, true, false], 'planificador: en el gimnasio todo; sin material, sin dominadas');
+    // Los aguantes existen en el catálogo; los 15 curados tienen pasos en 4 idiomas y vídeo comprobado.
+    eq([...wlib.HOLD_IDS].filter((id) => !byId.has(id)), [], 'aguantes: todos los ids existen');
+    const VIDS = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/exercises/videos.json'), 'utf8'));
+    const cur = ALL.exercises.filter((e) => e.source === 'curated');
+    eq(cur.length, 15, 'curados: 15 ejercicios sin material');
+    eq(cur.filter((e) => !VIDS[e.id] || !VIDS[e.id].checked || !/youtube\.com\/watch\?v=[\w-]{11}$/.test(VIDS[e.id].url)).map((e) => e.id), [], 'curados: todos con vídeo de YouTube comprobado');
+    eq(cur.filter((e) => e.equipment !== 'bodyweight' || !e.source_note).map((e) => e.id), [], 'curados: peso corporal y con nota de origen (regla de oro)');
+    eq(Object.keys(VIDS).filter((k) => !k.startsWith('stretch:') && !byId.has(k)), [], 'vídeos: ninguno apunta a un ejercicio que no existe');
+  }
+  eq([w3.setPos(b, 0), w3.setPos(b, 2)], [{ warm: true, n: 1, total: 2 }, { warm: false, n: 1, total: 3 }], 'calentamiento: "Calentamiento 1 de 2", luego "Serie 1 de 3"');
+  for (let i = 1; i <= 3; i++) s = w3.skipRest(w3.completeSet(s, i * 1000));
+  s = w3.completeSet(s, 5000);
+  eq([s.restWhy, (s.restUntil - 5000) / 1000], ['warm', 60], 'calentamiento: 1 minuto de descanso tras una serie ligera');
+  const aTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/appSession.ts'), 'utf8');
+  ok(/done_at && !x\.warm/.test(aTs), 'calentamiento: no se guarda en el historial');
+}
+
+// R-216: semana de descarga sugerida.
+{
+  const dTs = fs.readFileSync(path.join(ROOT, 'app/src/lib/deload.ts'), 'utf8');
+  fs.writeFileSync(path.join(tmp, 'deload_app.mjs'), ts.transpileModule(dTs, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText.replace(/from '\.\/gym'/g, "from './gym_app.mjs'"));
+  const dl = await import(path.join(tmp, 'deload_app.mjs'));
+  const day = (n) => new Date(Date.UTC(2026, 2, 30) - n * 86400000).toISOString().slice(0, 10);
+  const S = (n, id, kg) => ({ id: 's' + n + id, date: day(n), exercises: [{ exercise_id: id, sets: [{ reps: 5, weight_kg: kg }] }] });
+  // 3 entrenos por semana durante 7 semanas, pesos estables → racha.
+  const streak = [];
+  for (let w = 1; w <= 7; w++) for (const d of [0, 2, 4]) streak.push(S(w * 7 - d - 1, 'bench_press', 80));
+  eq(dl.deloadAdvice(streak, day(0))?.why, 'streak', 'descarga: 6+ semanas duras seguidas → sugerida');
+  const drop = [S(2, 'bench_press', 70), S(3, 'back_squat', 90), S(9, 'bench_press', 70), S(20, 'bench_press', 80), S(22, 'back_squat', 100), S(25, 'bench_press', 80)];
+  eq(dl.deloadAdvice(drop, day(0)), { why: 'drop', n: 2 }, 'descarga: el 1RM baja ≥ 5 % en 2 ejercicios → sugerida');
+  const light = [...streak.filter((x) => x.date < day(7)), ...[]];
+  eq(dl.deloadAdvice(light.filter((x) => !(x.date >= day(13) && x.date < day(6))), day(0)), null, 'descarga: si la semana pasada ya fue ligera, nada');
+  eq(dl.deloadAdvice(streak.slice(0, 5), day(0)), null, 'descarga: con pocos entrenos, nada');
+  eq(dl.applyDeload([{ sets: 4, recommended_weight_kg: 100 }, { sets: 2, recommended_weight_kg: 20 }]), [{ sets: 3, recommended_weight_kg: 90 }, { sets: 2, recommended_weight_kg: 18 }], 'descarga: una serie menos (mín. 2) y −10 % de peso');
+}
+
+// R-219: curl predicador / barra Z: total y discos sobre una barra Z típica de 10 kg.
+{
+  const ez = pl.loadFor('other', 20, 'Preacher Curls');
+  eq([ez.kind, ez.bar, ez.perSide, ez.total, ez.ez], ['barbell', 10, [5], 20, true], 'curl predicador 20 kg: barra Z típica 10 kg + 5 por lado');
+  eq(pl.loadFor('barbell', 15, 'Biceps Curls With SZ-bar').perSide, [2.5], 'curl con barra Z 15 kg: 2,5 por lado');
+  eq(pl.loadFor('dumbbell', 10, 'Single-arm Preacher Curl').kind, 'dumbbell', 'predicador a una mano: sigue siendo mancuerna');
+  eq(pl.snapWeight('other', 7, 'Preacher Curls'), 10, 'predicador: nunca menos que la barra Z');
+}
+
+// R-220: entreno libre (sin plan, sobre la marcha).
+{
+  const sTs4 = fs.readFileSync(path.join(ROOT, 'app/src/lib/webSession.ts'), 'utf8');
+  fs.writeFileSync(path.join(tmp, 'ws4_app.mjs'), ts.transpileModule(sTs4, { compilerOptions: { module: ts.ModuleKind.ES2020, target: ts.ScriptTarget.ES2020 } }).outputText.replace(/from '\.\/rest'/g, "from './rest_app.mjs'"));
+  const w4 = await import(path.join(tmp, 'ws4_app.mjs'));
+  let s = w4.startFree(1000, 45);
+  eq([s.ex.length, w4.current(s), s.finished], [0, null, null], 'libre: empieza vacío, sin terminar');
+  const ex = w4.exerciseFromRow({ exercise_id: 'bench_press', sets: 3, reps: 8, rest_sec: 120, recommended_weight_kg: 60 }, () => ({ cardio: false, bodyweight: false }), 10);
+  s = w4.addFree(s, ex);
+  eq(s.ex[0].sets.length, 1, 'libre: el ejercicio entra con una serie');
+  s = w4.completeSet(s, 2000);
+  eq([s.finished, w4.current(s), (s.restUntil - 2000) / 1000], [null, null, 120], 'libre: tras la serie no termina; descanso del ejercicio y a elegir');
+  s = w4.addSet(s);
+  eq([s.ex[0].sets.length, s.ex[0].sets[1].kg, w4.current(s)], [2, 60, { ei: 0, si: 1 }], 'libre: "Otra serie" con el mismo peso');
+  s = w4.endNow(w4.completeSet(s, 3000), 4000);
+  eq(s.finished, 4000, 'libre: Terminar cierra el entreno');
 }
 
 // session-save.ts: solo las series HECHAS se guardan (también cardio por minutos).

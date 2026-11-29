@@ -30,10 +30,12 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   await shot('01-home');
   await scrollBy(700);
   await shot('02-home-questions');
+  await scrollBy(-6000); // la barra crece al subir (R-200)
   await tapLabel('Progreso');
   await shot('03-progress');
 
   // 04–05 Crear entreno → lista con pesos del historial
+  await scrollBy(-6000); // la barra crece al subir (R-200)
   await tapLabel('Inicio');
   await sleep(400);
   await tap('Crear entreno');
@@ -75,14 +77,25 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   await sleep(600);
   await tap('Saltar');
   await sleep(400);
+  // Una serie de trabajo tras el calentamiento (el resumen no cuenta las de calentamiento).
+  await tap('Serie hecha');
+  await sleep(600);
+  await tap('Saltar');
+  await sleep(400);
   await tapLabel('¿Terminar el entreno?');
   await sleep(400);
   await shot('11-session-end-confirm');
   await tap('Terminar');
   await sleep(1200);
   await shot('12-session-summary');
-  await tap('Nuevo entreno');
-  await sleep(900);
+  // R-206: comentario (Intro = listo) y "Guardar entreno", el botón que cierra.
+  await typeText('Comentar', 'Buena sesión, piernas fuertes');
+  await evaluate(`document.activeElement && document.activeElement.blur()`);
+  await sleep(300);
+  await shot('12b-session-save');
+  await tap('Guardar entreno');
+  await sleep(1200);
+  await scrollBy(-6000); // la barra crece al subir (R-200)
   await tapLabel('Progreso');
   await shot('13-progress-after-finish');
 
@@ -90,14 +103,13 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   await load({ ...base, 'fittrack.data.v1': DATA, ...active });
   await shot('14-session-resumed');
 
-  // 15–17 Historial: importar de la web (se añade, no se borra) y borrar uno
+  // 15 Historial · 16–17 Importar de la web, ahora en Perfil (R-207) · 18 borrar
   await load({ ...base, 'fittrack.data.v1': DATA });
-  await tapLabel('Progreso');
-  await tap('Historial');
+  await scrollBy(-6000); // la barra crece al subir (R-200)
+  await tapLabel('Perfil');
   await sleep(500);
-  await shot('15-history');
-  await tap('Importar de la web');
-  await sleep(500);
+  await tap('Importar entrenos de la web');
+  await sleep(600);
   const chat = [
     `[${iso(-5).slice(8, 10)}/11/26, 10:03:12] Carlos: FitTrack · ${iso(-5)} · 48 min`,
     '- Sentadilla trasera: 3 × 8 · 70 kg',
@@ -105,12 +117,22 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
     'Extra mile',
   ].join('\n');
   await typeText('Pega la conversación', chat);
-  await shot('16-history-import');
+  await shot('16-profile-import');
   await tap('Importar');
   await sleep(700);
-  await shot('17-history-imported');
+  await shot('17-profile-imported');
   await tap('Cerrar');
   await sleep(400);
+  await scrollBy(-6000);
+  await tapLabel('Progreso');
+  await tap('Historial');
+  await sleep(500);
+  await shot('15-history');
+  // R-223: tocar un resumen abre su detalle (y cierra el que estuviera abierto).
+  await tapLabel('Ver detalles', { prefix: true }).catch(() => evaluate(`(() => { const e = [...document.querySelectorAll('[aria-label]')].find((x) => /Ver detalles/.test(x.getAttribute('aria-label') || '')); if (e) e.click(); return !!e; })()`));
+  await sleep(500);
+  await shot('15b-history-open');
+  await scrollBy(-3000);
   await tap('Eliminar');
   await sleep(400);
   await shot('18-history-delete');
@@ -118,6 +140,7 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
 
   // 19 Un día del calendario → solo ese día
   await load({ ...base, 'fittrack.data.v1': DATA });
+  await scrollBy(-6000); // la barra crece al subir (R-200)
   await tapLabel('Progreso');
   await tapLabel(`${Number(iso(-1).slice(8, 10))} `).catch(() => undefined);
   await sleep(500);
@@ -125,6 +148,7 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
 
   // 20–21 Test de marcas (la sesión que estima tus pesos), con la pantalla de la web
   await load({ ...base, 'fittrack.data.v1': DATA });
+  await scrollBy(-6000); // la barra crece al subir (R-200)
   await tapLabel('Progreso');
   await tap('Establecer marcas');
   await sleep(700);
@@ -143,6 +167,7 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
 
   // 24–25 Perfil (se mantiene) y Ejercicios
   await load({ ...base, 'fittrack.data.v1': profile });
+  await scrollBy(-6000); // la barra crece al subir (R-200)
   await tapLabel('Perfil');
   await shot('24-profile');
   // 28–29 Rueda de números (R-193): fluida, unidad fija, valor en el botón
@@ -154,6 +179,7 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
   await sleep(900);
   await shot('29-wheel-scrolled');
   await load({ ...base, 'fittrack.data.v1': profile });
+  await scrollBy(-6000); // la barra crece al subir (R-200)
   await tapLabel('Progreso');
   await tap('Ejercicios');
   await sleep(400);
@@ -161,9 +187,78 @@ module.exports = async ({ load, shot, tap, tapLabel, typeText, scrollBy, sleep, 
 
   // 26 Tema Día · 27 Neerlandés
   await load({ ...base, 'fittrack.data.v1': profile });
+  await scrollBy(-6000); // la barra crece al subir (R-200)
   await tapLabel('Perfil');
   await scrollBy(1600);
   await shot('26-profile-more');
   await load({ ...base, 'fittrack.lang': 'nl', 'fittrack.data.v1': profile });
   await shot('27-home-nl');
+
+  // 30–33 R-210: Estiramientos (en casa, sin material): elegir, lista, prepárate, mantener
+  await load({ ...base, 'fittrack.data.v1': profile });
+  await scrollBy(-6000);
+  await tap('Estirar');
+  await sleep(400);
+  await shot('30-stretch-pick');
+  await tap('Ver estiramientos');
+  await sleep(600);
+  await shot('31-stretch-plan');
+  await tap('Empezar a estirar');
+  await sleep(1500);
+  await shot('32-stretch-ready');
+  await sleep(5200);
+  await shot('33-stretch-hold');
+
+  // 34–35 Steve Jobs 2026-11-28: la puerta "Libre" (eliges sobre la marcha) y su primer paso.
+  await load({ ...base, 'fittrack.data.v1': profile });
+  await scrollBy(-6000);
+  await tap('Libre');
+  await tap('Sin material');
+  await sleep(400);
+  await shot('34-home-free');
+  await tap('Empezar entreno');
+  await sleep(700);
+  await shot('35-free-start');
+
+  // 36–38 R-226: en casa sin material: la lista solo trae lo que se hace sin nada; cada ejercicio con su vídeo.
+  await tap('Elegir ejercicio');
+  await sleep(600);
+  await shot('36-free-pick-home');
+  await typeText('Buscar', 'diamante');
+  await tapLabel('Añadir: Flexiones diamante');
+  await sleep(700);
+  await shot('37-free-set-home');
+  await tap('¿Cómo se hace?');
+  await sleep(1500);
+  await shot('38-howto-video');
+  await tap('Cerrar');
+  await sleep(400);
+  // Sin dibujo: la caja es el vídeo (al tocarla se ve ahí mismo; nunca solo).
+  await tapLabel('Ver vídeo', { prefix: true });
+  await sleep(2500);
+  await shot('38b-inline-video');
+
+  // 39 R-226: "Con plan" + "Sin material" → plan solo con peso corporal.
+  await load({ ...base, 'fittrack.data.v1': profile });
+  await scrollBy(-6000);
+  await tap('Sin material');
+  await tap('Crear entreno');
+  await sleep(700);
+  await shot('39-home-nomat-plan');
+
+  // 40–41 Aguantes en segundos (Jobs 2026-11-28): "Empezar · 30 s" y cuenta atrás.
+  await load({ ...base, 'fittrack.data.v1': profile });
+  await scrollBy(-6000);
+  await tap('Libre');
+  await tap('Empezar entreno');
+  await sleep(600);
+  await tap('Elegir ejercicio');
+  await sleep(500);
+  await typeText('Buscar', 'plancha');
+  await tapLabel('Añadir: Plancha');
+  await sleep(700);
+  await shot('40-hold-ready');
+  await tap('Empezar · 30 s');
+  await sleep(3200);
+  await shot('41-hold-countdown');
 };

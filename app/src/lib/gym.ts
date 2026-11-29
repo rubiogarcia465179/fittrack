@@ -38,7 +38,7 @@ export interface ExerciseLike {
 export interface SessionLike {
   id?: string;
   date: string;
-  type?: 'training' | 'benchmark';
+  type?: 'training' | 'benchmark' | 'stretch';
   exercises: ExerciseLike[];
   notes?: string;
   duration_min?: number | null;
